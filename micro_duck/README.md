@@ -20,9 +20,20 @@ Pose and gains (stand: hip pitch -0.63/+0.63, knee 1.37, ankle -0.79; kp 6, kd 0
 in a throwaway MuJoCo run on the Mac: the whole show stays upright (min uprightness 0.986). The squat originally
 tipped over with full ankle compensation; 0.5 was found by a sweep. PhysX may differ, so retune if it wobbles.
 
+## Train walking (headless, Isaac Lab)
+```bash
+./setup_gpu.sh && ./setup_lab.sh     # once: Isaac Sim + Isaac Lab (match versions, see setup_lab.sh)
+./train.sh                           # headless PPO, 2048 envs; --envs 4096 --iters 1500 --resume
+python scripts/play.py --headless --cmd 0.15 0 0 --export    # mean vx, falls, TorchScript/ONNX export
+```
+`src/micro_duck/lab_env.py` is a velocity-command DirectRLEnv (10 leg joints learned, head/antennas held; 42-dim obs;
+rewards: velocity tracking, upright, height, penalties for vertical speed, action rate, torque, hip yaw/roll drift).
+`ppo.py` is a self-contained PPO (CPU smoke-tested on a toy task; JIT export works). Outputs: `logs/<run>/`,
+`policies/policy.pt`, `policies/export/`. Expect to tune reward weights and gains over a few runs.
+
 ## Not done yet (do on the GPU)
 1. Confirm the first import and run (API names follow the skills docs; `Articulation`/`World` imports may need
    adjusting for 6.1). Check that left/right joint signs look right visually.
-2. Walking is NOT scripted: it needs RL (Isaac Lab velocity task). The upstream repo ships a reference walking policy
+2. The Isaac Lab env/train/play code is untested against a real Isaac Lab install (API names may need small fixes). The upstream repo ships a reference walking policy
    (`BEST_WALK_ONNX.onnx`) trained in MuJoCo for comparison.
 3. Add `/joint_command` + robot_state_publisher on the ROS 2 side.

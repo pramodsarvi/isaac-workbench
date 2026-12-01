@@ -1,2 +1,3 @@
 # Isaac Sim 6.1.0 installed by setup_gpu.sh (pip, Python 3.12)
 numpy
+torch
