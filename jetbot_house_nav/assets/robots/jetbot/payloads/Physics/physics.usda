@@ -1,0 +1,208 @@
+#usda 1.0
+(
+    customLayerData = {
+        dictionary audioSettings = {
+            double dopplerLimit = 2
+            double dopplerScale = 1
+            string enableDistanceDelay = "off"
+            string enableDoppler = "off"
+            string enableInterauralDelay = "off"
+            double nonSpatialTimeScale = 1
+            double spatialTimeScale = 1
+            double speedOfSound = 340
+        }
+        dictionary cameraSettings = {
+            dictionary Front = {
+                double3 position = (52500, -1.1657341758564144e-11, 2.3314683517128287e-11)
+                double radius = 500
+            }
+            dictionary Perspective = {
+                double3 position = (0.7598644026694131, -0.010751332000942464, 0.614425572914217)
+                double3 target = (-0.0159093581252443, -0.026023187911241773, -0.05971412432996126)
+            }
+            dictionary Right = {
+                double3 position = (0, -52500, -1.1657341758564144e-11)
+                double radius = 500
+            }
+            dictionary Top = {
+                double3 position = (0, 0, 50022.62960983202)
+                double radius = 500
+            }
+            string boundCamera = "/World/Camera"
+        }
+        dictionary omni_layer = {
+            string authoring_layer = "./jetbot.usd"
+            dictionary muteness = {
+            }
+        }
+        int refinementOverrideImplVersion = 0
+        dictionary renderSettings = {
+            double "rtx:directLighting:sampledLighting:maxRayUnexposedIntensity" = 6399.9990234375
+            double "rtx:indirectDiffuse:maxRayUnexposedIntensity" = 6399.9990234375
+            double "rtx:pathtracing:fireflyFilter:maxPerEmissiveUnexposedIntensity" = 3199.99951171875
+            double "rtx:pathtracing:fireflyFilter:maxUnexposedIntensityPerSample" = 3199.99951171875
+            double "rtx:pathtracing:fireflyFilter:maxUnexposedIntensityPerSampleDiffuse" = 3199.99951171875
+            double "rtx:post:lensDistortion:cameraFocalLength" = 18.14756202697754
+            double "rtx:raytracing:inscattering:maxRTSampleUnexposedIntensity" = 204799.96875
+            double "rtx:translucency:maxRayUnexposedIntensity" = 19199.998046875
+        }
+    }
+    defaultPrim = "jetbot"
+    endTimeCode = 0
+    metersPerUnit = 1
+    startTimeCode = -1
+    timeCodesPerSecond = 60
+    upAxis = "Z"
+)
+
+over "jetbot" (
+    prepend apiSchemas = ["PhysicsArticulationRootAPI"]
+)
+{
+    over "chassis" (
+        prepend apiSchemas = ["PhysicsRigidBodyAPI", "PhysicsMassAPI"]
+    )
+    {
+        vector3f physics:angularVelocity = (0, 0, 0)
+        bool physics:kinematicEnabled = 0
+        float physics:mass = 2
+        bool physics:rigidBodyEnabled = 1
+        uniform bool physics:startsAsleep = 0
+        vector3f physics:velocity = (0, 0, 0)
+
+        def PhysicsRevoluteJoint "left_wheel_joint" (
+            prepend apiSchemas = ["PhysicsDriveAPI:angular", "PhysicsJointStateAPI:angular"]
+        )
+        {
+            uniform token articulationType = "articulatedJoint"
+            float drive:angular:physics:damping = 174.53293
+            float drive:angular:physics:maxForce = inf (
+                customData = {
+                    dictionary omni = {
+                        dictionary kit = {
+                            dictionary property = {
+                                dictionary usd = {
+                                    float2 soft_range_ui = (0, 0)
+                                }
+                            }
+                        }
+                    }
+                }
+            )
+            float drive:angular:physics:stiffness = 0
+            float drive:angular:physics:targetVelocity = 0
+            uniform token physics:axis = "X"
+            custom rel physics:body0
+            prepend rel physics:body0 = </jetbot/chassis>
+            custom rel physics:body1
+            prepend rel physics:body1 = </jetbot/left_wheel>
+            float physics:breakForce = inf
+            float physics:breakTorque = inf
+            bool physics:collisionEnabled = 0
+            point3f physics:localPos0 = (-6.274492e-9, 0.046699505, 0)
+            point3f physics:localPos1 = (1.784999e-7, -4.797995e-7, -3.2663345e-7)
+            quatf physics:localRot0 = (0.7071067, 3.7326714e-17, 2.155176e-17, 0.7071068)
+            quatf physics:localRot1 = (0.7071067, 3.7326714e-17, 2.155176e-17, 0.7071068)
+        }
+
+        def PhysicsRevoluteJoint "right_wheel_joint" (
+            prepend apiSchemas = ["PhysicsDriveAPI:angular", "PhysicsJointStateAPI:angular"]
+        )
+        {
+            uniform token articulationType = "articulatedJoint"
+            float drive:angular:physics:damping = 174.53293
+            float drive:angular:physics:maxForce = inf (
+                customData = {
+                    dictionary omni = {
+                        dictionary kit = {
+                            dictionary property = {
+                                dictionary usd = {
+                                    float2 soft_range_ui = (0, 0)
+                                }
+                            }
+                        }
+                    }
+                }
+            )
+            float drive:angular:physics:stiffness = 0
+            float drive:angular:physics:targetVelocity = 0
+            uniform token physics:axis = "X"
+            custom rel physics:body0
+            prepend rel physics:body0 = </jetbot/chassis>
+            custom rel physics:body1
+            prepend rel physics:body1 = </jetbot/right_wheel>
+            float physics:breakForce = inf
+            float physics:breakTorque = inf
+            bool physics:collisionEnabled = 0
+            point3f physics:localPos0 = (-7.152557e-9, -0.0467005, 2.1457671e-8)
+            point3f physics:localPos1 = (-1.7762184e-7, 4.850507e-7, -3.0517577e-7)
+            quatf physics:localRot0 = (0.70710677, 0, 0, 0.70710677)
+            quatf physics:localRot1 = (-0.7071067, 0, 0, 0.7071068)
+        }
+    }
+
+    over "left_wheel" (
+        prepend apiSchemas = ["PhysicsRigidBodyAPI", "PhysicsMassAPI"]
+    )
+    {
+        vector3f physics:angularVelocity = (0, 0, 0)
+        bool physics:kinematicEnabled = 0
+        float physics:mass = 0.25
+        bool physics:rigidBodyEnabled = 1
+        vector3f physics:velocity = (0, 0, 0)
+    }
+
+    over "right_wheel" (
+        prepend apiSchemas = ["PhysicsRigidBodyAPI", "PhysicsMassAPI"]
+    )
+    {
+        vector3f physics:angularVelocity = (0, 0, 0)
+        bool physics:kinematicEnabled = 0
+        float physics:mass = 0.25
+        bool physics:rigidBodyEnabled = 1
+        vector3f physics:velocity = (0, 0, 0)
+    }
+
+    over "wheel_material" (
+        prepend apiSchemas = ["PhysicsMaterialAPI"]
+    )
+    {
+        float physics:density = 0.0011999999
+        float physics:dynamicFriction = 1
+        float physics:restitution = 0.5
+        float physics:staticFriction = 1
+    }
+
+    over "caster_material" (
+        prepend apiSchemas = ["PhysicsMaterialAPI"]
+    )
+    {
+        float physics:density = 0.0027
+        float physics:dynamicFriction = 0
+        float physics:restitution = 0.1
+        float physics:staticFriction = 0
+    }
+}
+
+over "World"
+{
+    def PhysicsScene "physicsScene" (
+        prepend apiSchemas = ["NewtonSceneAPI"]
+    )
+    {
+        vector3f physics:gravityDirection = (0, 0, -1)
+        float physics:gravityMagnitude = 10
+    }
+
+    over "staticPlaneActor"
+    {
+        over "collisionPlane" (
+            prepend apiSchemas = ["PhysicsMeshCollisionAPI"]
+        )
+        {
+            uniform token physics:approximation = "none"
+            bool physics:collisionEnabled = 1
+        }
+    }
+}
+

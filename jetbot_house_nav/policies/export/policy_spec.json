@@ -1,0 +1,74 @@
+{
+  "input": {
+    "name": "obs",
+    "shape": [
+      null,
+      41
+    ],
+    "layout": [
+      {
+        "slice": [
+          0,
+          36
+        ],
+        "what": "36 LiDAR range bins / 2.5 m; bin b covers [10b, 10b+10) deg CCW from forward; min over beams per bin"
+      },
+      {
+        "slice": [
+          36,
+          37
+        ],
+        "what": "goal distance (m) / 5, clipped to 1.5"
+      },
+      {
+        "slice": [
+          37,
+          38
+        ],
+        "what": "cos(goal bearing relative to robot heading)"
+      },
+      {
+        "slice": [
+          38,
+          39
+        ],
+        "what": "sin(goal bearing relative to robot heading)"
+      },
+      {
+        "slice": [
+          39,
+          40
+        ],
+        "what": "previous linear velocity / 0.3"
+      },
+      {
+        "slice": [
+          40,
+          41
+        ],
+        "what": "previous angular velocity / 1.5"
+      }
+    ]
+  },
+  "output": {
+    "name": "action",
+    "shape": [
+      null,
+      2
+    ],
+    "decode": "clip to [-1,1]; v = -0.05 + (a0+1)/2*(0.3-(-0.05)) m/s; w = a1*1.5 rad/s"
+  },
+  "policy_rate_hz": 10.0,
+  "lidar": {
+    "max_range_m": 2.5,
+    "bins": 36,
+    "near_range_m": 0.05
+  },
+  "robot": {
+    "wheel_radius_m": 0.03,
+    "wheel_base_m": 0.1125,
+    "collision_radius_m": 0.12
+  },
+  "goal_tolerance_m": 0.25,
+  "note": "Actor mean is used deterministically at deployment (no sampling)."
+}

@@ -1,0 +1,3 @@
+# Isaac Sim 6.1.0 (pip) in a Python 3.12 env, plus:
+torch>=2.11   # CUDA build, used for the 2D training env, PPO and policy inference
+numpy

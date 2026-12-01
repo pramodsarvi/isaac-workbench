@@ -1,0 +1,292 @@
+#usda 1.0
+(
+    customLayerData = {
+        dictionary audioSettings = {
+            double dopplerLimit = 2
+            double dopplerScale = 1
+            string enableDistanceDelay = "off"
+            string enableDoppler = "off"
+            string enableInterauralDelay = "off"
+            double nonSpatialTimeScale = 1
+            double spatialTimeScale = 1
+            double speedOfSound = 340
+        }
+        dictionary cameraSettings = {
+            dictionary Front = {
+                double3 position = (52500, -1.1657341758564144e-11, 2.3314683517128287e-11)
+                double radius = 500
+            }
+            dictionary Perspective = {
+                double3 position = (0.7598644026694131, -0.010751332000942464, 0.614425572914217)
+                double3 target = (-0.0159093581252443, -0.026023187911241773, -0.05971412432996126)
+            }
+            dictionary Right = {
+                double3 position = (0, -52500, -1.1657341758564144e-11)
+                double radius = 500
+            }
+            dictionary Top = {
+                double3 position = (0, 0, 50022.62960983202)
+                double radius = 500
+            }
+            string boundCamera = "/World/Camera"
+        }
+        dictionary omni_layer = {
+            string authoring_layer = "./jetbot.usd"
+            dictionary muteness = {
+            }
+        }
+        int refinementOverrideImplVersion = 0
+        dictionary renderSettings = {
+            double "rtx:directLighting:sampledLighting:maxRayUnexposedIntensity" = 6399.9990234375
+            double "rtx:indirectDiffuse:maxRayUnexposedIntensity" = 6399.9990234375
+            double "rtx:pathtracing:fireflyFilter:maxPerEmissiveUnexposedIntensity" = 3199.99951171875
+            double "rtx:pathtracing:fireflyFilter:maxUnexposedIntensityPerSample" = 3199.99951171875
+            double "rtx:pathtracing:fireflyFilter:maxUnexposedIntensityPerSampleDiffuse" = 3199.99951171875
+            double "rtx:post:lensDistortion:cameraFocalLength" = 18.14756202697754
+            double "rtx:raytracing:inscattering:maxRTSampleUnexposedIntensity" = 204799.96875
+            double "rtx:translucency:maxRayUnexposedIntensity" = 19199.998046875
+        }
+    }
+    defaultPrim = "jetbot"
+    endTimeCode = 0
+    metersPerUnit = 1
+    startTimeCode = -1
+    subLayers = [
+        @./robot.usda@
+    ]
+    timeCodesPerSecond = 60
+    upAxis = "Z"
+)
+
+def Xform "jetbot"
+{
+    def Xform "chassis" (
+        kind = "model"
+    )
+    {
+        token visibility = "inherited"
+        quatf xformOp:orient = (1, 0, 0, 0)
+        double3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (1.8477439467368129e-7, 1.4230608622045615e-8, -3.26633446068314e-7)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+
+        def Xform "geometry" (
+            kind = "model"
+        )
+        {
+            double3 xformOp:rotateZYX = (90.00006103515625, -1.9043992524983046e-14, 180)
+            double3 xformOp:scale = (1, 0.9999998211860657, 1.0000001192092896)
+            double3 xformOp:translate = (-0.02200003097951342, 2.425163930092067e-8, 0.019199934768678206)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateZYX", "xformOp:scale"]
+
+            def Xform "left_antenna" (
+                instanceable = true
+                prepend references = @./instances.usda@</Instances/left_antenna>
+            )
+            {
+                quatd xformOp:orient = (0, 1, 0, 0)
+                double3 xformOp:scale = (0.01000002392, 0.01000001125, 0.01000001304)
+                double3 xformOp:translate = (0.05800013874, -0.04059603044, -0.03899955053)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+            }
+
+            def Xform "right_antenna" (
+                instanceable = true
+                prepend references = @./instances.usda@</Instances/left_antenna_1>
+            )
+            {
+                quatd xformOp:orient = (0, 1, 0, 0)
+                double3 xformOp:scale = (0.01000002392, 0.01000001125, 0.01000001304)
+                double3 xformOp:translate = (0.05804561195, -0.04059604492, 0.03899996802)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+            }
+
+            def Xform "body" (
+                instanceable = true
+                prepend references = @./instances.usda@</Instances/body>
+            )
+            {
+                quatd xformOp:orient = (1, 0, 0, 0)
+                double3 xformOp:scale = (0.009999999776, 0.009999998584, 0.01000000216)
+                double3 xformOp:translate = (0, -2.220446e-18, 4.529126494e-8)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+            }
+
+            def Xform "caster_ball_case_front" (
+                instanceable = true
+                prepend references = @./instances.usda@</Instances/caster_ball_case_front>
+            )
+            {
+                quatd xformOp:orient = (0.7071067812, 0, 0.7071067812, 0)
+                double3 xformOp:scale = (0.0100000127, 0.01000001057, 0.01000002358)
+                double3 xformOp:translate = (-0.07242951076, 0.05759215647, -0.0007757170741)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+            }
+
+            def Xform "caster_ball_front" (
+                instanceable = true
+                kind = "model"
+                prepend references = @./instances.usda@</Instances/caster_ball_front>
+            )
+            {
+                quatd xformOp:orient = (0.7071067812, 0, 0.7071067812, 0)
+                double3 xformOp:scale = (0.0100000127, 0.01000001057, 0.01000002358)
+                double3 xformOp:translate = (-0.05999056311, 0.04749999894, 0.000003356505024)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+            }
+
+            def Xform "caster_ball_case_back" (
+                instanceable = true
+                prepend references = @./instances.usda@</Instances/caster_ball_case_front_1>
+            )
+            {
+                quatd xformOp:orient = (0.7071067812, 0, 0.7071067812, 0)
+                double3 xformOp:scale = (0.0100000127, 0.01000001057, 0.01000002358)
+                double3 xformOp:translate = (0.04757077629, 0.05759215647, -0.0007757170741)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+            }
+
+            def Xform "caster_ball_back" (
+                instanceable = true
+                kind = "model"
+                prepend references = @./instances.usda@</Instances/caster_ball_front>
+            )
+            {
+                quatd xformOp:orient = (0.7071067812, 0, 0.7071067812, 0)
+                double3 xformOp:scale = (0.0100000127, 0.01000001057, 0.01000002358)
+                double3 xformOp:translate = (0.06000972395, 0.0475, 0.000003356505024)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+            }
+        }
+
+        def Xform "rgb_camera"
+        {
+            matrix4d xformOp:transform = ( (0.9396949834584902, 5.967535430018283e-7, -0.3420204910500369, 0), (-1.1353641156019871e-7, 1.0000015028778482, 0.0000010956774778209516, 0), (0.34202099007679343, -0.0000013076089436070896, 0.9396935732373798, 0), (0.046500139001482164, -3.3860004514065826e-8, 0.06720042363232535, 1) )
+            uniform token[] xformOpOrder = ["xformOp:transform"]
+
+            def Xform "camera_base" (
+                instanceable = true
+                prepend references = @./instances.usda@</Instances/camera_base>
+            )
+            {
+                quatd xformOp:orient = (1, 0, 0, 0)
+                double3 xformOp:scale = (0.009999999776, 0.009999999776, 0.009999999776)
+                double3 xformOp:translate = (-4.440891999e-18, -3.176373481e-24, 0)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+            }
+
+            def Camera "jetbot_camera" (
+                kind = "model"
+            )
+            {
+                float2 clippingRange = (0.1, 1000000)
+                float focalLength = 0.75
+                float focusDistance = 0
+                float horizontalAperture = 2.35
+                custom uniform vector3d omni:kit:centerOfInterest = (0, 0, -100)
+                float verticalAperture = 2.35
+                float3 xformOp:rotateZYX = (90, -90, 0)
+                float3 xformOp:scale = (1, 0.9999989, 1.000001)
+                float3 xformOp:translate = (0.024325408, -2.1756853e-14, -3.5110803e-14)
+                uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateZYX", "xformOp:scale"]
+            }
+        }
+    }
+
+    def Xform "left_wheel"
+    {
+        quatd xformOp:orient = (1, 0, 0, 0)
+        double3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (0, 0.0467, 0)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+
+        def Xform "left_wheel" (
+            instanceable = true
+            prepend references = @./instances.usda@</Instances/left_wheel>
+        )
+        {
+            quatd xformOp:orient = (0.7071067095, 0, 0, 0.7071068287)
+            double3 xformOp:scale = (0.009999999776, 0.009999999776, 0.009999999776)
+            double3 xformOp:translate = (0, 0, 0)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+        }
+
+        def Sphere "Collision" (
+            prepend apiSchemas = ["PhysicsCollisionAPI", "MaterialBindingAPI"]
+        )
+        {
+            float3[] extent = [(-50, -50, -50), (50, 50, 50)]
+            rel material:binding:physics = </jetbot/wheel_material> (
+                bindMaterialAs = "weakerThanDescendants"
+            )
+            bool physics:collisionEnabled = 1
+            double radius = 50
+            custom bool refinementEnableOverride = 1
+            custom int refinementLevel = 2
+            token visibility = "invisible"
+            quatd xformOp:orient = (1, 0, 0, 0)
+            double3 xformOp:scale = (0.0006699999794363976, 0.0006699999794363976, 0.0006699999794363976)
+            double3 xformOp:translate = (-7.372373730867066e-18, 0.0135, 0)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+        }
+    }
+
+    def Xform "right_wheel"
+    {
+        quatd xformOp:orient = (6.123233995736766e-17, 0, 0, 1)
+        double3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (0, -0.0467, 0)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+
+        def Xform "right_wheel" (
+            instanceable = true
+            prepend references = @./instances.usda@</Instances/left_wheel>
+        )
+        {
+            quatd xformOp:orient = (0.7071067691, 0, 0, 0.7071067691)
+            double3 xformOp:scale = (0.009999999776, 0.009999999776, 0.009999999776)
+            double3 xformOp:translate = (0, 0, 0)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+        }
+
+        def Sphere "Collision" (
+            prepend apiSchemas = ["PhysicsCollisionAPI", "MaterialBindingAPI"]
+        )
+        {
+            float3[] extent = [(-50, -50, -50), (50, 50, 50)]
+            rel material:binding:physics = </jetbot/wheel_material> (
+                bindMaterialAs = "weakerThanDescendants"
+            )
+            bool physics:collisionEnabled = 1
+            double radius = 50
+            custom bool refinementEnableOverride = 1
+            custom int refinementLevel = 2
+            token visibility = "invisible"
+            quatd xformOp:orient = (-1.6081226496766364e-16, 0, 0, 1)
+            double3 xformOp:scale = (0.00067, 0.00067, 0.00067)
+            double3 xformOp:translate = (5.7191005520181394e-18, 0.0135, 0)
+            uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:orient", "xformOp:scale"]
+        }
+    }
+
+    def Scope "Looks"
+    {
+    }
+
+    def Material "wheel_material"
+    {
+    }
+
+    def Material "caster_material"
+    {
+        float3 xformOp:rotateZYX = (0, 0, 0)
+        float3 xformOp:scale = (1, 1, 1)
+        double3 xformOp:translate = (0, 0, 2.220446049250313e-16)
+        uniform token[] xformOpOrder = ["xformOp:translate", "xformOp:rotateZYX", "xformOp:scale"]
+    }
+
+    def Scope "VisualMaterials"
+    {
+    }
+}
+

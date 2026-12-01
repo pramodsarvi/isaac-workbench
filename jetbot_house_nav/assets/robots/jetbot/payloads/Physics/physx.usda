@@ -1,0 +1,189 @@
+#usda 1.0
+(
+    customLayerData = {
+        dictionary audioSettings = {
+            double dopplerLimit = 2
+            double dopplerScale = 1
+            string enableDistanceDelay = "off"
+            string enableDoppler = "off"
+            string enableInterauralDelay = "off"
+            double nonSpatialTimeScale = 1
+            double spatialTimeScale = 1
+            double speedOfSound = 340
+        }
+        dictionary cameraSettings = {
+            dictionary Front = {
+                double3 position = (52500, -1.1657341758564144e-11, 2.3314683517128287e-11)
+                double radius = 500
+            }
+            dictionary Perspective = {
+                double3 position = (0.7598644026694131, -0.010751332000942464, 0.614425572914217)
+                double3 target = (-0.0159093581252443, -0.026023187911241773, -0.05971412432996126)
+            }
+            dictionary Right = {
+                double3 position = (0, -52500, -1.1657341758564144e-11)
+                double radius = 500
+            }
+            dictionary Top = {
+                double3 position = (0, 0, 50022.62960983202)
+                double radius = 500
+            }
+            string boundCamera = "/World/Camera"
+        }
+        dictionary omni_layer = {
+            string authoring_layer = "./jetbot.usd"
+            dictionary muteness = {
+            }
+        }
+        int refinementOverrideImplVersion = 0
+        dictionary renderSettings = {
+            double "rtx:directLighting:sampledLighting:maxRayUnexposedIntensity" = 6399.9990234375
+            double "rtx:indirectDiffuse:maxRayUnexposedIntensity" = 6399.9990234375
+            double "rtx:pathtracing:fireflyFilter:maxPerEmissiveUnexposedIntensity" = 3199.99951171875
+            double "rtx:pathtracing:fireflyFilter:maxUnexposedIntensityPerSample" = 3199.99951171875
+            double "rtx:pathtracing:fireflyFilter:maxUnexposedIntensityPerSampleDiffuse" = 3199.99951171875
+            double "rtx:post:lensDistortion:cameraFocalLength" = 18.14756202697754
+            double "rtx:raytracing:inscattering:maxRTSampleUnexposedIntensity" = 204799.96875
+            double "rtx:translucency:maxRayUnexposedIntensity" = 19199.998046875
+        }
+    }
+    defaultPrim = "jetbot"
+    endTimeCode = 0
+    metersPerUnit = 1
+    startTimeCode = -1
+    subLayers = [
+        @./physics.usda@
+    ]
+    timeCodesPerSecond = 60
+    upAxis = "Z"
+)
+
+over "jetbot" (
+    prepend apiSchemas = ["PhysxArticulationAPI"]
+)
+{
+    int physxArticulation:solverPositionIterationCount = 32
+    int physxArticulation:solverVelocityIterationCount = 1
+
+    over "chassis" (
+        prepend apiSchemas = ["PhysxRigidBodyAPI"]
+    )
+    {
+        float physxRigidBody:angularDamping = 0.05
+        bool physxRigidBody:disableGravity = 0
+        bool physxRigidBody:enableCCD = 0
+        bool physxRigidBody:enableSpeculativeCCD = 0
+        float physxRigidBody:linearDamping = 0
+        int physxRigidBody:lockedPosAxis = 0
+        int physxRigidBody:lockedRotAxis = 0
+        float physxRigidBody:maxAngularVelocity = 5729.58
+        float physxRigidBody:maxContactImpulse = inf
+        float physxRigidBody:maxDepenetrationVelocity = 5
+        float physxRigidBody:maxLinearVelocity = inf
+        float physxRigidBody:sleepThreshold = 0.00005
+        int physxRigidBody:solverPositionIterationCount = 16
+        int physxRigidBody:solverVelocityIterationCount = 1
+        float physxRigidBody:stabilizationThreshold = 0.0009999999
+
+        over "left_wheel_joint" (
+            prepend apiSchemas = ["PhysxJointAPI"]
+        )
+        {
+            bool physxJoint:enableProjection = 0
+            float physxJoint:jointFriction = 0
+            float physxJoint:maxJointVelocity = 719.635
+        }
+
+        over "right_wheel_joint" (
+            prepend apiSchemas = ["PhysxJointAPI"]
+        )
+        {
+            bool physxJoint:enableProjection = 0
+            float physxJoint:jointFriction = 0
+            float physxJoint:maxJointVelocity = 719.635
+        }
+    }
+
+    over "left_wheel" (
+        prepend apiSchemas = ["PhysxRigidBodyAPI"]
+    )
+    {
+        over "Collision" (
+            prepend apiSchemas = ["PhysxCollisionAPI"]
+        )
+        {
+        }
+    }
+
+    over "right_wheel" (
+        prepend apiSchemas = ["PhysxRigidBodyAPI"]
+    )
+    {
+        over "Collision" (
+            prepend apiSchemas = ["PhysxCollisionAPI"]
+        )
+        {
+        }
+    }
+
+    over "wheel_material" (
+        prepend apiSchemas = ["PhysxMaterialAPI"]
+    )
+    {
+        uniform token physxMaterial:frictionCombineMode = "max"
+        bool physxMaterial:improvePatchFriction = 1
+        uniform token physxMaterial:restitutionCombineMode = "average"
+    }
+
+    over "caster_material" (
+        prepend apiSchemas = ["PhysxMaterialAPI"]
+    )
+    {
+        uniform token physxMaterial:frictionCombineMode = "min"
+        bool physxMaterial:improvePatchFriction = 0
+        uniform token physxMaterial:restitutionCombineMode = "average"
+    }
+}
+
+over "World"
+{
+    over "physicsScene" (
+        prepend apiSchemas = ["PhysxSceneAPI"]
+    )
+    {
+        float physxScene:bounceThreshold = 200
+        uniform token physxScene:broadphaseType = "MBP"
+        uniform token physxScene:collisionSystem = "PCM"
+        bool physxScene:enableCCD = 0
+        bool physxScene:enableEnhancedDeterminism = 0
+        bool physxScene:enableGPUDynamics = 0
+        bool physxScene:enableStabilization = 0
+        float physxScene:frictionOffsetThreshold = 0.04
+        uniform token physxScene:frictionType = "patch"
+        uint physxScene:gpuConstraintBufferCapacity = 33554432
+        uint physxScene:gpuContactBufferCapacity = 25165824
+        uint physxScene:gpuContactStreamSize = 524288
+        uint physxScene:gpuForceStreamCapacity = 1048576
+        uint physxScene:gpuFoundLostPairsCapacity = 262144
+        uint physxScene:gpuHeapCapacity = 67108864
+        uint physxScene:gpuMaxNumPartitions = 8
+        uint physxScene:gpuPatchStreamSize = 81920
+        uint64 physxScene:gpuTempBufferCapacity = 16777216
+        bool physxScene:invertCollisionGroupFilter = 0
+        uniform token physxScene:solverType = "TGS"
+    }
+
+    over "staticPlaneActor"
+    {
+        over "collisionPlane" (
+            prepend apiSchemas = ["PhysxCollisionAPI"]
+        )
+        {
+            float physxCollision:contactOffset = 0.02
+            float physxCollision:minTorsionalPatchRadius = 0
+            float physxCollision:restOffset = 0
+            float physxCollision:torsionalPatchRadius = 0
+        }
+    }
+}
+
