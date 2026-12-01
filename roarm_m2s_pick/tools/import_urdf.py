@@ -36,5 +36,22 @@ from pxr import Usd  # noqa: E402
 layer_stage = Usd.Stage.Open(usd_file)
 layer_stage.GetDefaultPrim().GetVariantSets().GetVariantSet("Physics").SetVariantSelection("physx")
 layer_stage.GetRootLayer().Save()
+# The converter writes convexHull colliders regardless of collision_type. A single hull per link fills the gap
+# between the claw jaws, so switch every collider to convex decomposition.
+from pxr import Sdf  # noqa: E402
+
+inst = Sdf.Layer.FindOrOpen(os.path.join(os.path.dirname(usd_file), "payloads", "instances.usda"))
+n = 0
+for spec in list(inst.rootPrims):
+    stack = [spec]
+    while stack:
+        p = stack.pop()
+        stack.extend(p.nameChildren)
+        a = p.attributes.get("physics:approximation")
+        if a is not None:
+            a.default = "convexDecomposition"
+            n += 1
+inst.Save()
+print("colliders switched to convexDecomposition:", n)
 print("IMPORTED:", usd_file)
 app.close()

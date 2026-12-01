@@ -1,7 +1,7 @@
 .DS_Store
 __pycache__/
 *.pyc
-.venv/
+.venv*/
 venv/
 .env
 .ipynb_checkpoints/
@@ -10,3 +10,4 @@ venv/
 *.swp
 _out*/
 **/policies/train_state.pt
+*.npy

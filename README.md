@@ -16,3 +16,4 @@ See [CLAUDE.md](CLAUDE.md) for conventions.
 | Project | Description |
 |---|---|
 | [jetbot_lidar_nav](jetbot_lidar_nav/) | Jetbot with RTX 2D LiDAR navigating a procedural house using a PPO policy (Isaac Sim 6.1) |
+| [roarm_m2s_pick](roarm_m2s_pick/) | Waveshare RoArm-M2-S (4-DOF) with wrist camera: vision-guided cube pick-and-place (Isaac Sim 6.1) |
