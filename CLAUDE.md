@@ -1,0 +1,24 @@
+# isaac-workbench — agent guide
+
+All Isaac Sim project work happens in this repo (`/root/isaac-workbench`, remote `origin` = GitHub, branch `main`).
+The Isaac Sim source checkout at `/root/IsaacSim` is reference only (skills, docs); do not put project work there.
+
+## Environment
+- `source env.sh` → conda env `env_isaacsim` (Python 3.12, `isaacsim==6.1.0` pip, torch CUDA) + EULA/root flags.
+- `./setup.sh` checks GPU, env, packages, git; recreates the env if missing.
+- GUI runs on the VNC desktop `:1` via `vglrun -d egl0`; use `--headless` for batch work.
+- Optional standalone build at `/root/isaacsim` (`ISAACSIM_ROOT`).
+
+## Projects
+- One top-level dir per project, scaffolded with `tools/new_project.sh <snake_name> "description"` (copies
+  `templates/project`, adds a row to README.md).
+- Keep assets bundled under the project's `assets/` (no Nucleus dependency). Track stages in the project README.
+
+## Git rule: push at every completed stage
+When a stage is done (scene builds, training run finished, feature works, docs updated), commit and push:
+`tools/push_stage.sh <project_dir> "<project>: <what the stage achieved>"`.
+It refuses files >50 MB; put big artifacts in .gitignore or Git LFS. Never leave a completed stage only local.
+
+## Gotchas
+- `pkill -f <name>` can match your own shell; use a `[p]attern` bracket trick.
+- `from isaacsim import SimulationApp` and create the app before importing any `omni.*` / `pxr` module.

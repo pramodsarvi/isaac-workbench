@@ -6,3 +6,7 @@ venv/
 .env
 .ipynb_checkpoints/
 *.egg-info/
+.vscode/
+*.swp
+_out*/
+**/policies/train_state.pt
