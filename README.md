@@ -19,3 +19,4 @@ See [CLAUDE.md](CLAUDE.md) for conventions.
 | [jetbot_lidar_nav](jetbot_lidar_nav/) | Jetbot with RTX 2D LiDAR navigating a procedural house using a PPO policy (Isaac Sim 6.1) |
 | [roarm_m2s_pick](roarm_m2s_pick/) | Waveshare RoArm-M2-S (4-DOF) with wrist camera: vision-guided cube pick-and-place (Isaac Sim 6.1) |
 | [micro_duck](micro_duck/) | Open Duck Mini v2 biped with scripted tricks, ROS 2 hooks; GPU setup script (Isaac Sim 6.1) |
+| [navbot_en01](navbot_en01/) | NavBot-EN01 wheel-legged biped with the real four-bar leg linkage built from its CAD: balance and drive via RL (Isaac Sim 6.1) |

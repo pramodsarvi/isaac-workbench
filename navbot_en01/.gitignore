@@ -1,0 +1,6 @@
+assets/model/
+assets/usd/
+__pycache__/
+*.pyc
+logs/*
+!logs/.gitkeep
