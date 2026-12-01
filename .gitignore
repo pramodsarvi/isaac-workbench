@@ -11,3 +11,5 @@ venv/
 _out*/
 **/policies/train_state.pt
 *.npy
+**/data/
+**/outputs/

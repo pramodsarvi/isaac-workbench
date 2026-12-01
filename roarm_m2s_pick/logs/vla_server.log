@@ -1,0 +1,8 @@
+[transformers] `torch_dtype` is deprecated! Use `dtype` instead!
+Loading  HuggingFaceTB/SmolVLM2-500M-Video-Instruct weights ...
+Loading weights:   0%|          | 0/489 [00:00<?, ?it/s]Loading weights:  28%|██▊       | 138/489 [00:00<00:00, 1378.65it/s]Loading weights:  56%|█████▋    | 276/489 [00:00<00:00, 1349.15it/s]Loading weights: 100%|██████████| 489/489 [00:00<00:00, 1610.15it/s]
+Reducing the number of VLM layers to 16 ...
+Loading weights from local directory
+SmolVLA server on 127.0.0.1:8766 (outputs/test_train/checkpoints/last/pretrained_model, cuda)
+/root/isaac-workbench/.venv-models/lib/python3.12/site-packages/lerobot/policies/utils.py:145: UserWarning: The given NumPy array is not writable, and PyTorch does not support non-writable tensors. This means writing to this tensor will result in undefined behavior. You may want to copy the array to protect its data or make it writable before converting it to a tensor. This type of warning will be suppressed for the rest of this program. (Triggered internally at /pytorch/torch/csrc/utils/tensor_numpy.cpp:213.)
+  tensor = torch.from_numpy(observation[name]).to(device)

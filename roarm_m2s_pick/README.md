@@ -14,7 +14,50 @@ source ../env.sh
 ```
 `ROARM_DEBUG=1` prints the simulated vs. kinematic camera pose at every capture.
 
-## How it works (classical pipeline, no learned model yet)
+## Language-driven pick-and-place with a local VLM (Qwen2.5-VL-3B, no training)
+![vlm demo](logs/vlm_demo.gif)
+
+```bash
+./run_vlm.sh                                          # GUI, demo instructions (starts the VLM server)
+./run_vlm.sh --headless --record                      # logs/vlm_demo.gif + logs/vlm_ground_*.png
+./run_vlm.sh -i "stack the red cube on the blue cube" -i "put the green cube in the tray"
+```
+1. The arm surveys the table with the wrist camera.
+2. **Qwen2.5-VL-3B-Instruct** (local, `src/roarm/vlm_server.py`) reads the instruction + image and returns boxes for
+   the object to pick and the place target (tray or another object).
+3. The box is only a hint: depth + camera model give the 3D top face (grown over the whole face), then a **second look**
+   aims the camera straight at the object and re-measures it (fixes occlusion by the claw: 12 mm -> 4 mm).
+4. The scripted controller grasps at the measured height and releases in the tray or on top of the target.
+
+Verified (seed 7): "put the red cube in the tray", "stack the blue cube on top of the green cube",
+"put the cube that is on top of another cube into the tray" all succeed. Qwen takes ~1 s per query on this GPU.
+
+## VLA control (SmolVLA)
+The arm can be driven by a fine-tuned **SmolVLA** vision-language-action model (`lerobot/smolvla_base`, 450M):
+every 1/15 s it gets the scene camera, the wrist camera, the 4 joint angles and an instruction such as
+"pick up the red cube and put it in the tray", and outputs the next joint targets.
+
+```bash
+# 1. record demonstrations with the scripted expert (Isaac env; ~9 s/episode, only successes kept)
+source ../env.sh && python scripts/collect_demos.py --episodes 200 --seed 101 --out data/raw/run1
+# 2. convert to a LeRobot dataset (models venv)
+../.venv-models/bin/python tools/to_lerobot.py --raw data/raw --out data/lerobot/roarm_pick
+# 3. fine-tune SmolVLA
+./train_vla.sh                                # outputs/smolvla_roarm/checkpoints/...
+# 4. closed loop in Isaac Sim (starts the policy server automatically)
+./run_vla.sh --headless --episodes 20         # success rate on unseen layouts
+./run_vla.sh --task "pick up the blue cube and put it in the tray"   # GUI
+```
+Pieces: `src/roarm/sim_env.py` (shared sim env, 15 Hz control), `src/roarm/expert.py` (scripted teacher using
+ground-truth cube poses), `src/roarm/vla_server.py` (SmolVLA over localhost HTTP, runs in `../.venv-models`),
+`scripts/run_vla.py` (sim client + evaluation). Camera keys follow smolvla_base: `camera1` = scene, `camera2` = wrist.
+
+**Environments.** Isaac Sim runs in conda `env_isaacsim`; LeRobot runs in `../.venv-models` (a venv layered on that
+env so it reuses its CUDA torch; it has its own cu128 torchvision/torchaudio because the env's are mismatched builds,
+and needs `LD_LIBRARY_PATH=/opt/conda/envs/env_isaacsim/lib`, which the scripts set). Datasets and checkpoints live
+in `data/` and `outputs/` (not in git).
+
+## How the scripted pipeline works (classical, the VLA's teacher)
 1. **Survey**: the arm raises the forearm so the wrist camera looks down at the table, from up to three base angles.
 2. **Detect**: colour masks in RGB -> pixels + `distance_to_image_plane` depth -> 3D points via the camera intrinsics
    and forward kinematics (`roarm/kinematics.py`). The cube's top face gives its centre (2-4 mm error) and its yaw
@@ -34,7 +77,17 @@ src/roarm/
   kinematics.py            FK/IK from the URDF, grasp model, wrist-camera model (matches sim exactly)
   scene.py                 table, lights, cubes, tray, wrist camera on link3
   perception.py            colour-cube detection -> 3D position + yaw
-scripts/run_sim.py         the demo (state machine)
+  sim_env.py               shared sim environment (15 Hz control, observations, resets)
+  expert.py                scripted teacher for demonstrations
+  vla_server.py            SmolVLA policy server (models venv)
+  vlm_server.py            Qwen2.5-VL grounding server (models venv)
+scripts/run_sim.py         the scripted vision demo (state machine)
+scripts/collect_demos.py   record demonstrations
+scripts/run_vla.py         VLA closed loop + evaluation
+scripts/run_vlm.py         VLM-grounded, language-driven pick-and-place
+tools/to_lerobot.py        raw demos -> LeRobot dataset
+train_vla.sh / run_vla.sh  fine-tune / run SmolVLA
+run_vlm.sh                 run the VLM demo
 tools/import_urdf.py       URDF -> USD (convex-decomposition colliders, physx variant)
 tools/check_fk.py          FK vs simulated articulation
 tools/check_camera.py      camera model vs simulated camera pose
@@ -51,7 +104,8 @@ tools/check_camera.py      camera model vs simulated camera pose
 ## Stages
 - [x] 1. Import URDF -> USD, FK/IK validated against the simulator
 - [x] 2. Scene + wrist camera + scripted vision pick-and-place (colour detection): 12/15 cubes over seeds 0-4
-- [ ] 3. Demonstration recording (scripted expert -> LeRobot dataset)
+- [x] 3. Language-driven pick-and-place with a local VLM (Qwen2.5-VL-3B) + scripted controller
+- [x] 3b. Demonstration recording: 350 expert episodes (97-99% expert success) -> LeRobot dataset
 - [ ] 4. Fine-tune a VLA (SmolVLA) on the demos
 - [ ] 5. Closed-loop VLA control in Isaac Sim + evaluation vs. the scripted expert
 

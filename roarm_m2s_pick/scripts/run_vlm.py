@@ -1,0 +1,203 @@
+"""Language-driven pick-and-place: a local VLM (Qwen2.5-VL) reads the instruction + wrist image, our controller acts.
+
+  1. survey: the arm looks at the table with the wrist camera (up to three base angles)
+  2. ground: Qwen2.5-VL returns boxes for the object to pick and the place target (src/roarm/vlm_server.py)
+  3. locate: box + depth + camera model -> 3D position and yaw of the object / place target
+  4. act: the scripted controller (src/roarm/expert.py) grasps and releases at the located positions
+
+  ./run_vlm.sh                                    GUI, demo instructions
+  ./run_vlm.sh --headless --record                writes logs/vlm_demo.gif + logs/vlm_ground_*.png
+  ./run_vlm.sh -i "put the green cube on top of the red cube"
+"""
+import argparse
+import base64
+import io
+import json
+import os
+import sys
+import urllib.request
+
+DEMO = ["put the red cube in the tray",
+        "stack the blue cube on top of the green cube",
+        "put the cube that is on top of another cube into the tray"]
+
+parser = argparse.ArgumentParser()
+parser.add_argument("-i", "--instruction", action="append", help="instruction(s); default: a demo sequence")
+parser.add_argument("--seed", type=int, default=7)
+parser.add_argument("--server", default="http://127.0.0.1:8767")
+parser.add_argument("--headless", action="store_true")
+parser.add_argument("--record", action="store_true")
+args = parser.parse_args()
+
+from isaacsim import SimulationApp  # noqa: E402
+
+app = SimulationApp({"headless": args.headless, "width": 1280, "height": 720})
+
+import numpy as np  # noqa: E402
+from PIL import Image, ImageDraw  # noqa: E402
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "src"))
+from roarm import expert  # noqa: E402
+from roarm import kinematics as K  # noqa: E402
+from roarm import perception, scene  # noqa: E402
+from roarm.sim_env import FPS, RoArmSim, home_pose  # noqa: E402
+
+LOGS = os.path.join(ROOT, "logs")
+VIEWS = (0.0, 0.65, -0.65)
+
+
+def ground(rgb, instruction):
+    b = io.BytesIO()
+    Image.fromarray(rgb).save(b, "PNG")
+    req = urllib.request.Request(args.server + "/ground",
+                                 json.dumps({"image": base64.b64encode(b.getvalue()).decode(),
+                                             "instruction": instruction}).encode(),
+                                 {"Content-Type": "application/json"})
+    with urllib.request.urlopen(req, timeout=300) as r:
+        return json.loads(r.read())
+
+
+def locate(box, depth, q):
+    """3D object under a VLM box. The box is only a hint: start from the points standing above the table in the
+    inner box, then grow over the whole top face (same height, connected in xy) in a wider window, so a loose or
+    shifted box does not bias the centre."""
+    H, W = depth.shape
+
+    def points(x0, y0, x1, y1):
+        x0, x1 = int(max(x0, 0)), int(min(x1, W - 1))
+        y0, y1 = int(max(y0, 0)), int(min(y1, H - 1))
+        vs, us = np.mgrid[y0:y1 + 1, x0:x1 + 1]
+        vs, us = vs.ravel(), us.ravel()
+        d = depth[vs, us]
+        ok = np.isfinite(d) & (d > 0.01) & (d < 2.0)
+        p = K.unproject(us[ok] * 1.0, vs[ok] * 1.0, d[ok], q)
+        return p[(p[:, 2] > 0.006) & (p[:, 2] < 0.12)]
+
+    x0, y0, x1, y1 = box
+    cx, cy, w, h = (x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0), (y1 - y0)
+    seed = points(cx - 0.4 * w, cy - 0.4 * h, cx + 0.4 * w, cy + 0.4 * h)
+    if len(seed) < 20:
+        return None
+    top_z = np.percentile(seed[:, 2], 95)
+    c = seed[np.abs(seed[:, 2] - top_z) < 0.006].mean(0)[:2]
+    wide = points(cx - 1.2 * w, cy - 1.2 * h, cx + 1.2 * w, cy + 1.2 * h)
+    face = wide[np.abs(wide[:, 2] - top_z) < 0.006]
+    for _ in range(3):  # grow: keep top-height points within one object size of the current centre
+        near = face[np.linalg.norm(face[:, :2] - c, axis=1) < 0.03]
+        if len(near) < 20:
+            break
+        c = near[:, :2].mean(0)
+    return {"xy": c, "top": float(top_z), "yaw": perception.square_yaw(near[:, :2] if len(near) >= 20 else face[:, :2])}
+
+
+def look_and_ground(sim, instruction, tag):
+    """Survey from each view until the VLM finds the object to pick."""
+    for i, yaw in enumerate(VIEWS):
+        q = K.survey_pose(look_at=(0.21 * np.cos(-yaw), 0.21 * np.sin(-yaw), 0.0), yaw=yaw)
+        q[3] = K.GRIPPER_CLOSED
+        run(expert_joint_move(sim.q(), q, int(1.2 * FPS)), sim)
+        for _ in range(int(0.3 * FPS)):
+            sim.control_step()
+        rgb, depth, qm = sim.capture_rgbd()
+        g = ground(rgb, instruction)
+        print(f"[vlm]    view {i}: {g['ms'] / 1000:.1f}s  {g['raw'].strip()}", flush=True)
+        pick = g.get("pick")
+        if args.record:
+            img = Image.fromarray(rgb)
+            dr = ImageDraw.Draw(img)
+            for key, col in (("pick", (255, 220, 0)), ("place", (0, 220, 255))):
+                if g.get(key) and g[key].get("box"):
+                    dr.rectangle(g[key]["box"], outline=col, width=3)
+                    dr.text((g[key]["box"][0], g[key]["box"][1] - 12), f"{key}: {g[key]['label']}", fill=col)
+            dr.text((8, 8), instruction, fill=(255, 255, 255))
+            img.save(os.path.join(LOGS, f"vlm_ground_{tag}_view{i}.png"))
+        if pick and pick.get("box"):
+            obj = locate(pick["box"], depth, qm)
+            if obj is not None:
+                place = g.get("place") or {}
+                tgt = locate(place["box"], depth, qm) if place.get("box") else None
+                return pick, obj, place, tgt
+    return None, None, None, None
+
+
+def refine(sim, est, tag):
+    """Second look: aim the wrist camera straight at a grounded object and re-measure it without occlusion."""
+    x, y = est["xy"]
+    yaw = -np.arctan2(y, x)
+    q = K.survey_pose(look_at=(x, y, 0.0), yaw=yaw)
+    q[3] = K.GRIPPER_CLOSED
+    run(expert_joint_move(sim.q(), q, int(1.0 * FPS)), sim)
+    for _ in range(int(0.3 * FPS)):
+        sim.control_step()
+    rgb, depth, qm = sim.capture_rgbd()
+    c = np.linalg.inv(K.camera_pose(qm)) @ np.r_[x, y, est["top"], 1.0]
+    u, v = K.CX + K.FX * c[0] / -c[2], K.CY - K.FY * c[1] / -c[2]
+    new = locate((u - 45, v - 45, u + 45, v + 45), depth, qm)
+    if new is None or np.linalg.norm(new["xy"] - est["xy"]) > 0.04:
+        return est
+    print(f"[refine] {tag}: {np.round(est['xy'], 3)} -> {np.round(new['xy'], 3)}", flush=True)
+    return new
+
+
+def expert_joint_move(q_from, q_to, n):
+    for s in expert._smooth(n):
+        yield (q_from + s * (q_to - q_from)).astype(np.float32)
+
+
+frames = []
+
+
+def run(targets, sim):
+    for t in targets:
+        sim.control_step(t)
+        if args.record:
+            o = sim.observe()
+            if len(frames) % 2 == 0 or True:
+                frames.append(Image.fromarray(np.concatenate([o["scene"], o["wrist"]], 1)))
+
+
+sim = RoArmSim(seed=args.seed, headless=args.headless, hires_wrist=True)
+sim.reset()
+# a fixed, readable layout for the demo: three cubes spread in front of the arm
+for (name, cube), (x, y, yaw) in zip(sim.cubes.items(), ((0.21, -0.09, 0.3), (0.17, 0.06, -0.2), (0.19, -0.17, 0.5))):
+    cube.set_world_poses(positions=np.array([[x, y, scene.CUBE / 2 + 0.001]]),
+                         orientations=np.array([[np.cos(yaw / 2), 0, 0, np.sin(yaw / 2)]]))
+for _ in range(FPS):
+    sim.control_step()
+
+for k, instruction in enumerate(args.instruction or DEMO):
+    print(f"\n[task]   {instruction}", flush=True)
+    pick, obj, place, tgt = look_and_ground(sim, instruction, k)
+    if obj is None:
+        print("[task]   VLM did not find the object to pick in any view", flush=True)
+        continue
+    obj = refine(sim, obj, pick["label"])
+    if tgt is not None and "tray" not in place.get("label", "").lower():
+        tgt = refine(sim, tgt, place["label"])
+        # release just above the target's top surface (stacking)
+        place_xyz = np.array([tgt["xy"][0], tgt["xy"][1], tgt["top"] + scene.CUBE / 2 + 0.012])
+        where = f"on '{place['label']}' at {place_xyz.round(3)}"
+    else:
+        place_xyz, where = None, "in the tray"
+    print(f"[act]    pick '{pick['label']}' at {obj['xy'].round(3)} (top {obj['top']:.3f} m, yaw "
+          f"{np.degrees(obj['yaw']):.0f} deg) -> place {where}", flush=True)
+    # grasp height from the measured top (works for cubes on the table or on top of another cube)
+    plan = expert.plan(sim.q(), obj["xy"], obj["yaw"], slot_index=k, fps=FPS, rng=np.random.default_rng(k),
+                       place_xyz=place_xyz, grasp_z=obj["top"] - 0.4 * scene.CUBE)
+    run(plan, sim)
+    for _ in range(FPS):
+        sim.control_step()
+    state = {n: sim.cube_pose(n)[0].round(3).tolist() for n in sim.cubes}
+    print(f"[result] cubes now: {state}  in tray: {[n for n in sim.cubes if sim.in_tray(n)]}", flush=True)
+
+run(expert_joint_move(sim.q(), home_pose(), FPS), sim)
+if args.record and frames:
+    small = [f.resize((384, 192)).quantize(128) for f in frames[::3]]
+    small[0].save(os.path.join(LOGS, "vlm_demo.gif"), save_all=True, append_images=small[1:], duration=200, loop=0,
+                  optimize=True)
+    print(f"[record] logs/vlm_demo.gif ({len(small)} frames)")
+if not args.headless:
+    while app.is_running():
+        sim.control_step()
+app.close()

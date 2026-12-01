@@ -1,0 +1,3 @@
+Warning: You are sending unauthenticated requests to the HF Hub. Please set a HF_TOKEN to enable higher rate limits and faster downloads.
+Loading weights:   0%|          | 0/824 [00:00<?, ?it/s]Loading weights:  10%|█         | 86/824 [00:00<00:00, 848.59it/s]Loading weights:  21%|██        | 171/824 [00:00<00:00, 654.35it/s]Loading weights:  29%|██▉       | 240/824 [00:00<00:00, 657.85it/s]Loading weights:  38%|███▊      | 310/824 [00:00<00:00, 668.79it/s]Loading weights:  46%|████▋     | 383/824 [00:00<00:00, 689.13it/s]Loading weights:  67%|██████▋   | 556/824 [00:00<00:00, 1025.95it/s]Loading weights: 100%|██████████| 824/824 [00:00<00:00, 1117.58it/s]
+VLM server on 127.0.0.1:8767 (Qwen/Qwen2.5-VL-3B-Instruct)
