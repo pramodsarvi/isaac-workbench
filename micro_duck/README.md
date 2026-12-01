@@ -31,6 +31,15 @@ rewards: velocity tracking, upright, height, penalties for vertical speed, actio
 `ppo.py` is a self-contained PPO (CPU smoke-tested on a toy task; JIT export works). Outputs: `logs/<run>/`,
 `policies/policy.pt`, `policies/export/`. Expect to tune reward weights and gains over a few runs.
 
+## Run the trained policy in plain Isaac Sim (no Isaac Lab)
+```bash
+python scripts/run_policy.py --cmd 0.15 0 0            # fixed vx vy wz
+python scripts/run_policy.py --ros2                    # drive with: ros2 topic pub /cmd_vel geometry_msgs/Twist ...
+```
+Same obs/action layout and gains as `lab_env.py`; also publishes `/joint_states` and `/tf` with `--ros2`.
+Needs `policies/policy.pt` from training. If the duck behaves differently than in training, compare body-frame
+velocity/gravity conventions and joint order first.
+
 ## Not done yet (do on the GPU)
 1. Confirm the first import and run (API names follow the skills docs; `Articulation`/`World` imports may need
    adjusting for 6.1). Check that left/right joint signs look right visually.
