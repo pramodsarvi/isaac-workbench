@@ -5,6 +5,7 @@ A collection of NVIDIA Isaac Sim projects. Each project lives in its own top-lev
 ## Quick start
 ```bash
 ./setup.sh                                   # check GPU, conda env (Isaac Sim 6.1.0 + torch), git
+./setup.sh --models                          # + .venv-models (LeRobot/SmolVLA, Qwen2.5-VL) for model work
 source env.sh                                # activate env_isaacsim + Isaac Sim env vars
 tools/new_project.sh my_robot "What it does" # scaffold a project from templates/project
 tools/push_stage.sh my_robot "my_robot: stage 1 scene builds"   # commit + push a finished stage

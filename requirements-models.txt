@@ -1,0 +1,9 @@
+# Model environment (.venv-models): LeRobot / SmolVLA / Qwen2.5-VL. Created by `./setup.sh --models`.
+# It is a venv layered on the Isaac conda env (--system-site-packages) so it reuses that env's CUDA torch 2.11.
+lerobot[smolvla,dataset,training]==0.7.0
+transformers==5.22.2
+accelerate==1.16.0
+datasets==5.2.0
+av==15.1.0
+# torchvision / torchaudio matching torch 2.11.0+cu128 are installed separately by setup.sh from the PyTorch cu128
+# index (the Isaac env's own torchvision/torchaudio are mismatched builds: "operator torchvision::nms does not exist").

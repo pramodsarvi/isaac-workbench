@@ -1,2 +1,7 @@
-# Isaac Sim 6.1.0 (pip) in conda env env_isaacsim (Python 3.12), plus:
+# Isaac Sim side: Isaac Sim 6.1.0 (pip) in conda env env_isaacsim (Python 3.12), plus numpy, scipy, pillow, numpy-stl
+# (all already in that env). Model side (SmolVLA, Qwen2.5-VL): ../requirements-models.txt, created by
+# `../setup.sh --models` as ../.venv-models.
 numpy
+scipy
+pillow
+numpy-stl

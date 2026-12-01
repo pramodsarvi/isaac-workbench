@@ -3,6 +3,8 @@
 Waveshare **RoArm-M2-S** (4-DOF desktop arm) with a **wrist camera** doing vision-guided pick-and-place of cubes in
 Isaac Sim 6.1. Simulation only.
 
+**Resuming work? Read [HANDOFF.md](HANDOFF.md) first** (status, next steps, environments, gotchas).
+
 ![demo](logs/demo.gif)
 
 ## Run
@@ -106,7 +108,7 @@ tools/check_camera.py      camera model vs simulated camera pose
 - [x] 2. Scene + wrist camera + scripted vision pick-and-place (colour detection): 12/15 cubes over seeds 0-4
 - [x] 3. Language-driven pick-and-place with a local VLM (Qwen2.5-VL-3B) + scripted controller
 - [x] 3b. Demonstration recording: 350 expert episodes (97-99% expert success) -> LeRobot dataset
-- [ ] 4. Fine-tune a VLA (SmolVLA) on the demos
+- [ ] 4. Fine-tune a VLA (SmolVLA) on the demos (pipeline verified; full run stopped at step ~200, see HANDOFF.md)
 - [ ] 5. Closed-loop VLA control in Isaac Sim + evaluation vs. the scripted expert
 
 ## Gotchas

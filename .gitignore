@@ -13,3 +13,4 @@ _out*/
 *.npy
 **/data/
 **/outputs/
+**/logs/to_lerobot.log

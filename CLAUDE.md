@@ -3,9 +3,14 @@
 All Isaac Sim project work happens in this repo (`/root/isaac-workbench`, remote `origin` = GitHub, branch `main`).
 The Isaac Sim source checkout at `/root/IsaacSim` is reference only (skills, docs); do not put project work there.
 
+## Resuming work
+Each project may have a `HANDOFF.md` with current status, next steps and gotchas; read it first
+(e.g. [roarm_m2s_pick/HANDOFF.md](roarm_m2s_pick/HANDOFF.md)). Update it before you stop.
+
 ## Environment
 - `source env.sh` → conda env `env_isaacsim` (Python 3.12, `isaacsim==6.1.0` pip, torch CUDA) + EULA/root flags.
-- `./setup.sh` checks GPU, env, packages, git; recreates the env if missing.
+- `./setup.sh` checks GPU, env, packages, git; recreates the env if missing. `./setup.sh --models` also builds
+  `.venv-models` (LeRobot/SmolVLA/Qwen2.5-VL, see `requirements-models.txt`).
 - GUI runs on the VNC desktop `:1` via `vglrun -d egl0`; use `--headless` for batch work.
 - Optional standalone build at `/root/isaacsim` (`ISAACSIM_ROOT`).
 

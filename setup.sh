@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # One-shot check/bootstrap of the workbench environment. Safe to re-run.
 #   ./setup.sh            check everything, create the conda env if missing
+#   ./setup.sh --models   also create/check .venv-models (LeRobot, SmolVLA, Qwen2.5-VL servers)
 set -e
 cd "$(dirname "$0")"
 ENV_NAME="${ISAAC_CONDA_ENV:-env_isaacsim}"
@@ -28,6 +29,21 @@ for p in ("isaacsim", "torch", "numpy"):
     except m.PackageNotFoundError: print(f"{p:10s} MISSING")
 import torch; print("torch cuda", torch.cuda.is_available())
 PY
+
+if [[ " $* " == *" --models "* ]]; then
+  echo "== models venv (.venv-models)"
+  if [ ! -x .venv-models/bin/python ]; then
+    python -m venv --system-site-packages .venv-models
+    .venv-models/bin/pip install -q -r requirements-models.txt
+    TORCH_V=$(python -c "import torch; print(torch.__version__.split('+')[0])")
+    .venv-models/bin/pip install -q --no-deps --ignore-installed torchvision==0.26.0 torchaudio==$TORCH_V \
+      --index-url https://download.pytorch.org/whl/cu128
+  fi
+  LD_LIBRARY_PATH=$CONDA_PREFIX/lib .venv-models/bin/python -c "
+import lerobot, transformers, torchvision
+from lerobot.policies.smolvla.modeling_smolvla import SmolVLAPolicy
+print('lerobot', lerobot.__version__, 'transformers', transformers.__version__, 'torchvision', torchvision.__version__)"
+fi
 
 echo "== standalone build"; [ -x /root/isaacsim/isaac-sim.sh ] && echo "/root/isaacsim present" || echo "not installed (optional)"
 echo "== git"; git remote -v | head -1; git status -sb | head -1
