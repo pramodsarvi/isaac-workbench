@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # One command for the whole locomotion pipeline on a GPU box. Idempotent: re-running resumes where it stopped.
-#   common/run_training.sh duck            # micro_duck: checks -> assets -> preflight -> quick run -> full run -> eval/export
+#   common/run_training.sh duck            # open_duck_mini: checks -> assets -> preflight -> quick run -> full run -> eval/export
 #   common/run_training.sh navbot
 #   common/run_training.sh all             # duck and navbot in parallel (half the envs each)
 #   common/run_training.sh duck --quick    # stop after the 50-iteration quick run
@@ -13,7 +13,7 @@ say(){ echo "[run_training] $(date +%H:%M:%S) $*"; }
 
 target="${1:-}"; shift || true; QUICK=0; [ "${1:-}" = "--quick" ] && QUICK=1
 case "$target" in
-  duck)   P="$NR/03_micro_duck";  RUN="${RUN:-walk}" ;;
+  duck)   P="$NR/03_open_duck_mini_v2";  RUN="${RUN:-walk}" ;;
   navbot) P="$NR/04_navbot_en01"; RUN="${RUN:-balance}" ;;
   all)
     GPU_MB=$(nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits 2>/dev/null | head -1)
@@ -59,8 +59,8 @@ python -c "import isaaclab; print('isaaclab', getattr(isaaclab, '__version__', '
 
 say "3/7 assets"
 if [ "$target" = duck ]; then
-  [ -f assets/usd/micro_duck/robot/robot.usda ] || python scripts/import_urdf.py || die "URDF import failed"
-  [ -f assets/usd/micro_duck/robot/robot.usda ] || die "USD not produced at assets/usd/micro_duck/robot/robot.usda"
+  [ -f assets/usd/open_duck_mini/robot/robot.usda ] || python scripts/import_urdf.py || die "URDF import failed"
+  [ -f assets/usd/open_duck_mini/robot/robot.usda ] || die "USD not produced at assets/usd/open_duck_mini/robot/robot.usda"
 else
   if [ ! -f assets/model/navbot_en01.urdf ] && ! ls assets/model/*.urdf >/dev/null 2>&1; then
     [ -x "$WB/.venv-cad/bin/python" ] || { python -m venv --system-site-packages "$WB/.venv-cad" && "$WB/.venv-cad/bin/pip" -q install cadquery-ocp; } || die "cad venv"

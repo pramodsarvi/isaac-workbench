@@ -20,5 +20,5 @@ All projects live under [nvidia_isaac_ros/](nvidia_isaac_ros/), numbered in orde
 |---|---|---|
 | 1 | [jetbot_lidar_nav](nvidia_isaac_ros/01_jetbot_lidar_nav/) | Jetbot with RTX 2D LiDAR navigating a procedural house using a PPO policy (Isaac Sim 6.1) |
 | 2 | [roarm_m2s_pick](nvidia_isaac_ros/02_roarm_m2s_pick/) | Waveshare RoArm-M2-S (4-DOF) with wrist camera: vision-guided cube pick-and-place (Isaac Sim 6.1) |
-| 3 | [micro_duck](nvidia_isaac_ros/03_micro_duck/) | Open Duck Mini v2 biped with scripted tricks, ROS 2 hooks; GPU setup script (Isaac Sim 6.1) |
+| 3 | [open_duck_mini_v2](nvidia_isaac_ros/03_open_duck_mini_v2/) | Open Duck Mini v2 (community, apirrone) biped with scripted tricks, ROS 2 hooks; GPU setup script (Isaac Sim 6.1) |
 | 4 | [navbot_en01](nvidia_isaac_ros/04_navbot_en01/) | NavBot-EN01 wheel-legged biped with the real four-bar leg linkage built from its CAD: balance and drive via RL (Isaac Sim 6.1) |

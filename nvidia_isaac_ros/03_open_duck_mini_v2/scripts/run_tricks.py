@@ -2,14 +2,14 @@
     python scripts/run_tricks.py                       # GUI
     python scripts/run_tricks.py --headless --ros2     # also publish /joint_states + /clock-free state
     python scripts/run_tricks.py --trick squat --loops 3
-Joint targets come from src/micro_duck/tricks.py (CPU-verified to stay upright)."""
+Joint targets come from src/open_duck_mini/tricks.py (CPU-verified to stay upright)."""
 import argparse, os, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "src"))
 p = argparse.ArgumentParser()
-p.add_argument("--usd", default=os.path.join(ROOT, "assets/usd/micro_duck/robot/robot.usda"))
+p.add_argument("--usd", default=os.path.join(ROOT, "assets/usd/open_duck_mini/robot/robot.usda"))
 p.add_argument("--headless", action="store_true")
-p.add_argument("--trick", default="show", help="'show' or one of micro_duck.tricks.TRICKS")
+p.add_argument("--trick", default="show", help="'show' or one of open_duck_mini.tricks.TRICKS")
 p.add_argument("--loops", type=int, default=1)
 p.add_argument("--max-torque", type=float, default=3.5)   # N*m, ~ real servo stall
 p.add_argument("--ros2", action="store_true")
@@ -22,7 +22,7 @@ from isaacsim.core.api import World
 from isaacsim.core.utils.stage import add_reference_to_stage
 from isaacsim.core.prims import Articulation
 from pxr import Usd, UsdPhysics
-from micro_duck import tricks as T
+from open_duck_mini import tricks as T
 
 world = World(stage_units_in_meters=1.0, physics_dt=1 / 500, rendering_dt=1 / 50)
 world.scene.add_default_ground_plane()

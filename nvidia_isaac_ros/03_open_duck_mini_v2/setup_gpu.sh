@@ -9,5 +9,5 @@ pip install "isaacsim[all,extscache]==6.1.0" --extra-index-url https://pypi.nvid
 pip install -r requirements.txt
 export ACCEPT_EULA=Y PRIVACY_CONSENT=Y OMNI_KIT_ACCEPT_EULA=YES
 nvidia-smi | head -5
-python scripts/import_urdf.py          # builds assets/usd/micro_duck/robot/robot.usda
+python scripts/import_urdf.py          # builds assets/usd/open_duck_mini/robot/robot.usda
 echo "Ready:  python scripts/run_tricks.py   (or --headless)"

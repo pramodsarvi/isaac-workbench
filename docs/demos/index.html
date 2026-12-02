@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Isaac Sim demos: micro_duck and navbot_en01</title>
+<title>Isaac Sim demos: open_duck_mini and navbot_en01</title>
 <style>
  :root{--bg:#fbfaf7;--fg:#1f2328;--mut:#5d6570;--line:#e3e0d8;--card:#fff}
  @media (prefers-color-scheme:dark){:root{--bg:#16181b;--fg:#e8e6e1;--mut:#a2a8b0;--line:#2c3035;--card:#1d2024}}
@@ -13,7 +13,7 @@
 <h1>Two robots running in Isaac Sim</h1>
 <p class="sub">Recorded headless on the A100 machine, 2 Dec 2026. Real PhysX simulation, not an animation.</p>
 
-<h2>micro_duck: the 35 s trick show</h2>
+<h2>open_duck_mini: the 35 s trick show</h2>
 <video controls loop muted playsinline preload="metadata" src="demo_show.mp4"></video>
 <div class="card"><b>What you're seeing:</b> the Open Duck Mini v2 (16 joints) runs seven scripted tricks in sequence (head nod, head shake, head tilt, antenna wave, curious look, squat, happy wiggle) while keeping its balance. The joint targets are position commands to simulated servos with a 3.5 N·m torque cap.
 <br><b>Result:</b> it never fell; base height stayed between 0.124 and 0.164 m.
@@ -27,7 +27,7 @@
 
 <h2>Reproduce</h2>
 <ul>
-<li><code>micro_duck/scripts/record_demo.py --out DIR</code> and <code>navbot_en01/scripts/record_demo.py --out DIR</code> write PNG frames headless.</li>
+<li><code>open_duck_mini/scripts/record_demo.py --out DIR</code> and <code>navbot_en01/scripts/record_demo.py --out DIR</code> write PNG frames headless.</li>
 <li><code>tools/encode_mp4.py DIR out.mp4</code> (models venv) makes the H.264 video. This page and the videos are in the repo under <code>docs/demos/</code>.</li>
 </ul>
 </main></body></html>

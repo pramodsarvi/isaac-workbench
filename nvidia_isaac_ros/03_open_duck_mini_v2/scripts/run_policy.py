@@ -2,12 +2,12 @@
     python scripts/run_policy.py --cmd 0.15 0 0                 # fixed velocity command (vx vy wz)
     python scripts/run_policy.py --ros2                          # command from /cmd_vel, publishes /joint_states
     python scripts/run_policy.py --headless --seconds 20
-Obs/action layout and gains mirror src/micro_duck/lab_env.py (50 Hz policy, 200 Hz physics, action scale 0.3)."""
+Obs/action layout and gains mirror src/open_duck_mini/lab_env.py (50 Hz policy, 200 Hz physics, action scale 0.3)."""
 import argparse, os, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "src")); sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 p = argparse.ArgumentParser()
-p.add_argument("--usd", default=os.path.join(ROOT, "assets/usd/micro_duck/micro_duck.usd"))
+p.add_argument("--usd", default=os.path.join(ROOT, "assets/usd/open_duck_mini/robot/robot.usda"))
 p.add_argument("--policy", default=os.path.join(ROOT, "policies/policy.pt"))
 p.add_argument("--cmd", type=float, nargs=3, default=[0.15, 0.0, 0.0])
 p.add_argument("--seconds", type=float, default=30.0)
@@ -21,8 +21,8 @@ from isaacsim.core.api import World
 from isaacsim.core.utils.stage import add_reference_to_stage
 from isaacsim.core.prims import Articulation
 from pxr import Usd, UsdPhysics
-from micro_duck import tricks as T
-from micro_duck.ppo import ActorCritic, Normalizer, Policy
+from open_duck_mini import tricks as T
+from open_duck_mini.ppo import ActorCritic, Normalizer, Policy
 
 LEG = ["left_hip_yaw", "left_hip_roll", "left_hip_pitch", "left_knee", "left_ankle",
        "right_hip_yaw", "right_hip_roll", "right_hip_pitch", "right_knee", "right_ankle"]

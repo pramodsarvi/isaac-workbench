@@ -4,7 +4,7 @@ import argparse, os, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path[:0] = [os.path.join(ROOT, "src"), os.path.join(os.path.dirname(os.path.dirname(ROOT)), "tools")]
 p = argparse.ArgumentParser()
-p.add_argument("--usd", default=os.path.join(ROOT, "assets/usd/micro_duck/robot/robot.usda"))
+p.add_argument("--usd", default=os.path.join(ROOT, "assets/usd/open_duck_mini/robot/robot.usda"))
 p.add_argument("--out", required=True); p.add_argument("--trick", default="show"); p.add_argument("--fps", type=int, default=25)
 p.add_argument("--max-torque", type=float, default=3.5)
 a = p.parse_args()
@@ -15,7 +15,7 @@ from isaacsim.core.api import World
 from isaacsim.core.utils.stage import add_reference_to_stage
 from isaacsim.core.prims import Articulation
 from pxr import Usd, UsdPhysics
-from micro_duck import tricks as T
+from open_duck_mini import tricks as T
 from sim_record import Recorder
 
 world = World(stage_units_in_meters=1.0, physics_dt=1 / 500, rendering_dt=1 / 50)

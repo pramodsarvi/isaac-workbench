@@ -9,7 +9,7 @@ gotchas live in each project's `HANDOFF.md`.
 |---|---|---|
 | [02_roarm_m2s_pick](nvidia_isaac_ros/02_roarm_m2s_pick/HISTORY.md) | active | language control working; SmolVLA fine-tune running, not evaluated |
 | [04_navbot_en01](nvidia_isaac_ros/04_navbot_en01/HISTORY.md) | parked after stage 2 | imports; four-bar loop verified in PhysX; Isaac Lab/training unrun |
-| [03_micro_duck](nvidia_isaac_ros/03_micro_duck/HISTORY.md) | stage 2 done | imports; 35 s trick show ran upright in PhysX; training unrun |
+| [03_open_duck_mini_v2](nvidia_isaac_ros/03_open_duck_mini_v2/HISTORY.md) | stage 2 done | imports; 35 s trick show ran upright in PhysX; training unrun |
 | [01_jetbot_lidar_nav](nvidia_isaac_ros/01_jetbot_lidar_nav/HISTORY.md) | not re-run here | trained policy and demo exist |
 
 ## Decisions that apply to every project

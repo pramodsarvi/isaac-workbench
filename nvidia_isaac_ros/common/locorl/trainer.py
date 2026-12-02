@@ -1,4 +1,4 @@
-"""Env-agnostic PPO training loop shared by the locomotion projects (micro_duck, navbot_en01).
+"""Env-agnostic PPO training loop shared by the locomotion projects (open_duck_mini, navbot_en01).
 env contract (Isaac Lab DirectRLEnv-like, torch tensors): reset()->({"policy": obs},_), step(a)->(({"policy": obs}),rew,term,trunc,_),
 attrs num_envs, device."""
 import math, os, signal, time

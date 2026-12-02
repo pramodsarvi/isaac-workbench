@@ -1,11 +1,11 @@
 """URDF -> USD for Open Duck Mini v2.  Run with Isaac Sim's python (GPU not required for conversion).
-    python scripts/import_urdf.py            # -> assets/usd/micro_duck/robot/robot.usda
+    python scripts/import_urdf.py            # -> assets/usd/open_duck_mini/robot/robot.usda
 """
 import argparse, glob, os, shutil
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 p = argparse.ArgumentParser()
 p.add_argument("--urdf", default=os.path.join(ROOT, "assets/urdf/robot.urdf"))
-p.add_argument("--out", default=os.path.join(ROOT, "assets/usd/micro_duck"))
+p.add_argument("--out", default=os.path.join(ROOT, "assets/usd/open_duck_mini"))
 p.add_argument("--kp", type=float, default=6.0)   # N*m/rad, matches the MuJoCo-verified PD
 p.add_argument("--kd", type=float, default=0.2)
 a = p.parse_args()

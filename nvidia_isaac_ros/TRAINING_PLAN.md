@@ -1,4 +1,4 @@
-# Training plan: RL locomotion for 03_micro_duck, then 04_navbot_en01
+# Training plan: RL locomotion for 03_open_duck_mini_v2, then 04_navbot_en01
 
 Authored on a Mac with no GPU. Everything below the "CPU-verified" line is **unrun**; the remote run is the test.
 01_jetbot (already trained) and 02_roarm (SmolVLA, see its HANDOFF) are out of scope for now.

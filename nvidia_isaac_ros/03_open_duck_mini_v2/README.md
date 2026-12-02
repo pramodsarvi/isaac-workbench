@@ -1,4 +1,4 @@
-# micro_duck: Open Duck Mini v2 in Isaac Sim 6.1
+# open_duck_mini_v2: Open Duck Mini v2 in Isaac Sim 6.1
 
 Bipedal 16-DoF duck (Apache-2.0, from apirrone/Open_Duck_Mini; license in assets/). Built on a Mac with no GPU; the URDF import and trick show have since been run on a GPU box (2026-12-02, see HISTORY.md); Isaac Lab training is still unrun. Start on the GPU box:
 
@@ -10,7 +10,7 @@ python scripts/run_tricks.py --headless --ros2
 
 ## Layout
 - `assets/urdf/` robot.urdf (mesh paths rewritten to `meshes/*.stl`) + STL meshes. `assets/usd/` is generated.
-- `src/micro_duck/tricks.py` pure-numpy joint targets, no simulator needed.
+- `src/open_duck_mini/tricks.py` pure-numpy joint targets, no simulator needed.
 - `scripts/` import_urdf.py, run_tricks.py, ros2_graph.py. `ros2/` notes.
 
 ## Tricks
@@ -25,7 +25,7 @@ tipped over with full ankle compensation; 0.5 was found by a sweep. PhysX may di
 ./train.sh                           # headless PPO, 2048 envs; --envs 4096 --iters 1500 --resume
 python scripts/play.py --headless --cmd 0.15 0 0 --export    # mean vx, falls, TorchScript/ONNX export
 ```
-`src/micro_duck/lab_env.py` is a velocity-command DirectRLEnv (10 leg joints learned, head/antennas held; 42-dim obs;
+`src/open_duck_mini/lab_env.py` is a velocity-command DirectRLEnv (10 leg joints learned, head/antennas held; 42-dim obs;
 rewards: velocity tracking, upright, height, penalties for vertical speed, action rate, torque, hip yaw/roll drift).
 `ppo.py` is a self-contained PPO (CPU smoke-tested on a toy task; JIT export works). Outputs: `logs/<run>/`,
 `policies/policy.pt`, `policies/export/`. Expect to tune reward weights and gains over a few runs.

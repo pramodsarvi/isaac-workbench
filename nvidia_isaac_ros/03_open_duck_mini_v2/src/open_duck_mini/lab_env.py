@@ -11,14 +11,14 @@ from isaaclab.sim import SimulationCfg
 from isaaclab.sensors import ContactSensor, ContactSensorCfg
 from isaaclab.utils import configclass
 
-from micro_duck.tricks import STAND
+from open_duck_mini.tricks import STAND
 import sys as _sys
 _sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), *[".."] * 3, "common"))
 from locorl.randomization import DRRanges, ActionObsDR, make_events, noise_vector
 from locorl.terrain import TerrainSpec, make_terrain, curriculum_moves
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-USD = os.path.join(ROOT, "assets/usd/micro_duck/robot/robot.usda")
+USD = os.path.join(ROOT, "assets/usd/open_duck_mini/robot/robot.usda")
 LEG = ["left_hip_yaw", "left_hip_roll", "left_hip_pitch", "left_knee", "left_ankle",
        "right_hip_yaw", "right_hip_roll", "right_hip_pitch", "right_knee", "right_ankle"]
 

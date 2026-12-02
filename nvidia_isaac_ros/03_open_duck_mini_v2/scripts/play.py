@@ -13,8 +13,8 @@ from locorl.flags import add_flags, apply_flags; add_flags(p)
 AppLauncher.add_app_launcher_args(p); a = p.parse_args()
 app = AppLauncher(a).app
 import torch
-from micro_duck.lab_env import DuckWalkEnv, DuckWalkCfg
-from micro_duck.ppo import ActorCritic, Normalizer, Policy
+from open_duck_mini.lab_env import DuckWalkEnv, DuckWalkCfg
+from open_duck_mini.ppo import ActorCritic, Normalizer, Policy
 
 cfg = DuckWalkCfg(); cfg.scene.num_envs = a.envs; cfg.episode_length_s = 1e4; apply_flags(cfg, a)
 env = DuckWalkEnv(cfg); D, A = cfg.observation_space, cfg.action_space

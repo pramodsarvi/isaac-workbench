@@ -24,7 +24,7 @@ a = p.parse_args()
 app = AppLauncher(a).app
 
 from locorl.trainer import train
-from micro_duck.lab_env import DuckWalkEnv, DuckWalkCfg
+from open_duck_mini.lab_env import DuckWalkEnv, DuckWalkCfg
 
 cfg = DuckWalkCfg(); cfg.scene.num_envs = a.envs; cfg.seed = a.seed; apply_flags(cfg, a)
 env = DuckWalkEnv(cfg)
