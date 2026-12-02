@@ -1,5 +1,21 @@
 # HANDOFF — roarm_m2s_pick
 
+## UPDATE 2026-12-02 (new machine: A100 80 GB, shared with other users' jobs) — read this first
+- Rebuilt everything from the repo: `../setup.sh --models` (also applies the **LeRobot decoder-thread patch**, without
+  which training stalls/crashes on a 252-core host), regenerate data (below), `import_urdf.py` only if the USD is missing.
+- Data regenerated: 278 episodes / 31,145 frames (`collect_demos.py --episodes 150 --seed 100 --out data/raw/run0`, and
+  `--episodes 128 --seed 101 --out data/raw/run1`), then `tools/to_lerobot.py` (~25 min, single process).
+- **SmolVLA training is running/was started**: `./train_vla.sh` (defaults now: bs 64, 4000 steps, ckpt every 500,
+  12 workers; ~6-9 s/step on the shared GPU, ~7 h). Not yet evaluated: next step is `CKPT=outputs/smolvla_roarm/checkpoints/000500/pretrained_model ./run_vla.sh --headless --episodes 20 --record`.
+- New: `./run_vlm.sh --headless --interactive` serves a web UI on :8780 (live cameras + text box) for the Qwen2.5-VL path.
+  It splits compound instructions (`decompose`), supports "outside the tray"/"on the table", checks box colour by pixels,
+  and surveys the tray too. Details and failure analysis: `docs/writeup.html`.
+- Gotchas learned: `pkill -f` patterns can match your own shell command; more than ~12 loader workers or default
+  decoder threads kills training; idle sim rendering starves other GPU jobs (throttled).
+- Not in git, regenerate: `data/`, `outputs/`, `.venv-models`, HF model cache (Qwen2.5-VL-3B, smolvla_base, SmolVLM2).
+
+---
+
 State on 2026-12-01, for the next agent or person resuming this project. Read this file, then `README.md`.
 
 ## 1. Goal and user preferences

@@ -12,7 +12,8 @@ exec ../.venv-models/bin/lerobot-train \
   --policy.device=cuda \
   --dataset.repo_id=local/roarm_pick \
   --dataset.root=data/lerobot/roarm_pick \
-  --batch_size=32 --steps=20000 --save_freq=2500 --log_freq=100 --num_workers=6 \
+  --batch_size=64 --steps=4000 --save_freq=500 --log_freq=20 --num_workers=12 \
+  --policy.scheduler_decay_steps=4000 --policy.scheduler_warmup_steps=200 \
   --trackio.enable=false \
   --output_dir=outputs/smolvla_roarm \
   "$@"
