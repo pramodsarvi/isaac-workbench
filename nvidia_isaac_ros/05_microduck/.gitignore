@@ -1,0 +1,5 @@
+# Pollen meshes are CC BY-NC-SA: never commit them (or the USD converted from them); regenerate with scripts/fetch_model.py
+assets/mjcf/
+assets/usd/
+logs/*
+!logs/.gitkeep

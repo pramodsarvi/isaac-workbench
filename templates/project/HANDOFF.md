@@ -8,7 +8,7 @@ State on YYYY-MM-DD. Read `HISTORY.md` (decisions, timeline) and `README.md` too
 
 ## Run it
 ```bash
-source ../env.sh
+source ../../env.sh
 ```
 
 ## Next steps, in order

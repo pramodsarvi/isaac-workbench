@@ -4,7 +4,7 @@ __DESC__
 
 ## Run
 ```bash
-source ../env.sh
+source ../../env.sh
 ./run.sh                # GUI (VirtualGL on VNC :1)
 ./run.sh --headless
 ```

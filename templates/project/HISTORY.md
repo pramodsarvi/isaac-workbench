@@ -2,7 +2,7 @@
 
 Decisions (with reasons), timeline and current process for this project. Add a dated entry for every decision, finished
 stage or change of direction, and keep "Current process" up to date. Gotchas and resume commands: `HANDOFF.md`.
-Workbench-wide decisions: [../HISTORY.md](../HISTORY.md).
+Workbench-wide decisions: [../../HISTORY.md](../../HISTORY.md).
 
 ## Current process
 (what is working, what is running, next steps in order)

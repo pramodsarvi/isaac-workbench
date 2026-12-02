@@ -28,3 +28,4 @@ gotchas live in each project's `HANDOFF.md`.
 - **2026-12-02** Per-project `HISTORY.md` files introduced (this file became the index); `templates/project/HISTORY.md` added so new projects get one.
 
 - **2026-12-02** Projects moved to `nvidia_isaac_ros/NN_<name>` (numbered by complexity). Project-relative workbench paths are now `../../`. Locomotion RL (duck, then navbot) shares `nvidia_isaac_ros/common/locorl` and `common/run_training.sh`; see `nvidia_isaac_ros/TRAINING_PLAN.md`.
+- **2026-12-02** `03_micro_duck` renamed `03_open_duck_mini_v2` (it is the community Open Duck Mini v2). New `05_microduck` for Hugging Face/Pollen's Microduck: MJCF from `microduck_rl`, meshes fetched at build time (CC BY-NC-SA). Shared ROS 2 bridge `nvidia_isaac_ros/common/isaac_ros2.py`. Project template paths fixed for the deeper layout.
