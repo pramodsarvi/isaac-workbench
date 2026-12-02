@@ -11,6 +11,7 @@
 """
 import argparse
 import re
+import time
 import base64
 import io
 import json
@@ -125,6 +126,28 @@ def box_colour_ok(rgb, box, instruction):
     dom = {"red": (r > g + 40) & (r > b + 40), "green": (g > r + 25) & (g > b + 25), "blue": (b > r + 40) & (b > g + 20)}
     frac = dom[want[0]].mean()
     return frac > 0.12
+
+
+VERB = r"(put|pick|place|move|stack|take|bring|set)"
+
+
+def decompose(instruction):
+    """Split a compound instruction into single pick-and-place steps (the VLM grounds one pick + one place at a time).
+    - "stack the three cubes" / "put all cubes on top of each other"  -> tower: green on red, blue on green
+    - "A then B", "A and then B", "A; B", and "A and B" when B names another coloured object -> sequential steps
+    """
+    low = instruction.lower().strip()
+    coloured = [c for c in COLOURS if c in low]
+    if re.search(r"stack|tower|pile|on top of each other|one on another", low) and (
+            len(coloured) != 2 and re.search(r"three|all|3|cubes|them", low) or len(coloured) == 3):
+        order = [c for c in COLOURS if c in low] if len(coloured) == 3 else list(COLOURS)
+        return [f"put the {upper} cube on the {lower} cube" for lower, upper in zip(order, order[1:])]
+    parts = [p.strip() for p in re.split(r"\s*(?:;|,\s*then|\band then\b|\bthen\b)\s*", low) if p.strip()]
+    out = []
+    for part in parts:
+        sub = re.split(r"\s+and\s+(?=" + VERB + r"\b[^.]*\b(?:" + "|".join(COLOURS) + r")\b)", part)
+        out += [x.strip() for x in sub if x.strip()]
+    return out or [instruction]
 
 
 def free_table_spot(sim, avoid_xy=()):
@@ -335,21 +358,29 @@ setInterval(async()=>{const r=await fetch('/log');const l=document.getElementByI
         except queue.Empty:
             sim.control_step()
             publish()
+            time.sleep(0.15)  # idle: ~5 fps; rendering flat out starves training jobs sharing the GPU
             continue
         if kind == "reset":
             args.seed += 1
             sim.reset()
             say("[ui]     scene reset")
         elif text:
-            do_task(k, text)
-            k += 1
+            steps = decompose(text)
+            if len(steps) > 1:
+                say(f"[plan]   {len(steps)} steps: " + " | ".join(steps))
+            for step in steps:
+                do_task(k, step)
+                k += 1
             run(expert_joint_move(sim.q(), home_pose(), FPS), sim)
             say("[ui]     done - waiting for the next instruction")
     app.close()
     sys.exit(0)
 
-for k, instruction in enumerate(args.instruction or DEMO):
-    do_task(k, instruction)
+k = 0
+for instruction in args.instruction or DEMO:
+    for step in decompose(instruction):
+        do_task(k, step)
+        k += 1
 
 run(expert_joint_move(sim.q(), home_pose(), FPS), sim)
 if args.record and frames:
