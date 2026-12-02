@@ -18,10 +18,19 @@ from isaaclab.assets import Articulation, ArticulationCfg, AssetBaseCfg
 from isaaclab.envs import DirectRLEnv, DirectRLEnvCfg
 from isaaclab.scene import InteractiveSceneCfg
 from isaaclab.sim import SimulationCfg
+from isaaclab.terrains import TerrainImporterCfg
 from isaaclab.utils import configclass
 from isaaclab_isaacsim.physics import PhysxCfg
 
 from navbot_en01.tables import LegTables
+import sys as _sys
+_sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), *[".."] * 3, "common"))
+from locorl.terrain import TerrainSpec, make_terrain, curriculum_moves_path
+
+# Wheels are 18.5 mm in radius and the policy is blind, so heights stay in millimetres: rough <= 8 mm, slopes <= 0.15
+# (8.5 deg), pyramid stairs <= 10 mm (about half a wheel radius). Difficulty is a curriculum of 10 rows (see terrain.py).
+TERRAIN = TerrainSpec(flat=0.2, rough=0.25, slope_up=0.2, slope_down=0.2, stairs=0.15,
+                      rough_max=0.008, slope_max=0.15, step_max=0.01, step_width=0.12)
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 USD = os.path.join(ROOT, "assets/usd/navbot_en01/navbot_en01/navbot_en01.usda")
@@ -49,7 +58,7 @@ ROBOT_CFG = ArticulationCfg(
 
 @configclass
 class NavbotSceneCfg(InteractiveSceneCfg):
-    ground = AssetBaseCfg(prim_path="/World/ground", spawn=sim_utils.GroundPlaneCfg())
+    terrain: TerrainImporterCfg = make_terrain(TERRAIN)      # replaces the flat ground; also defines env origins
     robot: ArticulationCfg = ROBOT_CFG
     light = AssetBaseCfg(prim_path="/World/Light", spawn=sim_utils.DomeLightCfg(intensity=2000.0))
 
@@ -67,6 +76,11 @@ class NavbotV3Cfg(DirectRLEnvCfg):
     cmd_range = ((-0.4, 0.4), (-1.5, 1.5), (0.045, 0.085))   # vx [m/s], yaw rate [rad/s], leg length [m]
     max_tilt_deg = 35.0                  # firmware's "uncontrollable_angle"
     w_lin, w_yaw, w_up, w_rate, w_tq, w_side = 2.0, 1.0, 1.0, -0.05, -0.2, -0.5
+    terrain_spec = TERRAIN
+
+    def disable_terrain(self):
+        """Flat plane (evaluation on nominal ground / ablation)."""
+        self.terrain_spec = None; self.scene.terrain = make_terrain(None)
 
 
 class NavbotV3Env(DirectRLEnv):
@@ -86,6 +100,7 @@ class NavbotV3Env(DirectRLEnv):
         self.hi = torch.tensor([r[1] for r in cfg.cmd_range], device=self.device)
         self.hip_tgt = torch.zeros(self.num_envs, 2, device=self.device)
         self.tilt_cos = math.cos(math.radians(cfg.max_tilt_deg))
+        self.path = torch.zeros(self.num_envs, device=self.device)       # planar path walked this episode [m]
 
     def _pre_physics_step(self, actions: torch.Tensor) -> None:
         self.last_actions = self.actions.clone()
@@ -111,6 +126,7 @@ class NavbotV3Env(DirectRLEnv):
         vx_err = (self.cmd[:, 0] - lin[:, 0]).pow(2)
         wz_err = (self.cmd[:, 1] - ang[:, 2]).pow(2)
         up = -g[:, 2]                                                    # 1 when upright
+        self.path += lin[:, :2].norm(dim=-1) * self.step_dt              # for the terrain curriculum
         return (c.w_lin * torch.exp(-vx_err / 0.04) + c.w_yaw * torch.exp(-wz_err / 0.5) + c.w_up * up
                 + c.w_rate * (self.actions - self.last_actions).pow(2).sum(-1)
                 + c.w_tq * self.actions.pow(2).sum(-1) + c.w_side * lin[:, 1].pow(2))
@@ -122,6 +138,15 @@ class NavbotV3Env(DirectRLEnv):
     def _reset_idx(self, env_ids: Sequence[int] | None):
         if env_ids is None:
             env_ids = self.robot._ALL_INDICES
+        terrain = self.scene.terrain
+        if self.cfg.terrain_spec is not None and terrain.cfg.terrain_type == "generator":
+            # curriculum: judge the finished episode by path length and survival (circling under a yaw command
+            # keeps the distance from the start small, so distance-from-origin demoted good policies)
+            up, down = curriculum_moves_path(self.path[env_ids], self.cmd[env_ids, 0].abs(),
+                                             self.episode_length_buf[env_ids] * self.step_dt,
+                                             self.reset_time_outs[env_ids] & ~self.reset_terminated[env_ids],
+                                             self.reset_terminated[env_ids])
+            terrain.update_env_origins(env_ids, up, down)
         super()._reset_idx(env_ids)
         n, dev = len(env_ids), self.device
         u = torch.rand(n, 3, device=dev)
@@ -133,11 +158,20 @@ class NavbotV3Env(DirectRLEnv):
         q[:, self.hip_idx] = th[:, None]; q[:, self.knee_idx] = knee[:, None]; q[:, self.rod_idx] = rod[:, None]
         pose = self.robot.data.default_root_pose.torch[env_ids].clone()   # (x, y, z, qx, qy, qz, qw)
         pose[:, :3] += self.scene.env_origins[env_ids]
-        pose[:, 2] = self.scene.env_origins[env_ids, 2] + self.tab.base_height(cmd[:, 2], WHEEL_R) + 0.002
+        clearance = 0.012 if self.cfg.terrain_spec is not None else 0.002     # rough tiles: noise up to rough_max
+        pose[:, 2] = self.scene.env_origins[env_ids, 2] + self.tab.base_height(cmd[:, 2], WHEEL_R) + clearance
         pitch = (torch.rand(n, device=dev) - 0.5) * 0.1                   # +-3 deg start tilt about y
         pose[:, 3] = 0; pose[:, 4] = torch.sin(pitch / 2); pose[:, 5] = 0; pose[:, 6] = torch.cos(pitch / 2)
         self.robot.write_root_pose_to_sim_index(root_pose=pose, env_ids=env_ids)
         self.robot.write_root_velocity_to_sim_index(root_velocity=torch.zeros(n, 6, device=dev), env_ids=env_ids)
         self.robot.write_joint_position_to_sim_index(position=q, env_ids=env_ids)
         self.robot.write_joint_velocity_to_sim_index(velocity=torch.zeros_like(q), env_ids=env_ids)
-        self.actions[env_ids] = 0; self.last_actions[env_ids] = 0
+        self.actions[env_ids] = 0; self.last_actions[env_ids] = 0; self.path[env_ids] = 0
+
+    def terrain_level(self) -> float:
+        """Mean curriculum row (0 = easiest, rows-1 = hardest); 0 on a flat plane."""
+        lv = getattr(self.scene.terrain, "terrain_levels", None)
+        return float(lv.float().mean()) if lv is not None else 0.0
+
+    def log_metrics(self) -> dict:
+        return {"terrain": self.terrain_level()}

@@ -16,6 +16,8 @@ p.add_argument("--run", default="balance_v3")
 p.add_argument("--resume", action="store_true")
 p.add_argument("--save-every", type=int, default=25)
 p.add_argument("--max-minutes", type=float, default=0)
+p.add_argument("--smooth", type=int, default=20, help="best.pt by mean of the last N episode returns")
+p.add_argument("--flat", action="store_true", help="flat ground instead of the terrain curriculum")
 AppLauncher.add_app_launcher_args(p)
 a = p.parse_args()
 app = AppLauncher(a).app
@@ -24,7 +26,8 @@ from locorl.trainer import train
 from navbot_en01.lab_env_v3 import NavbotV3Env, NavbotV3Cfg
 
 cfg = NavbotV3Cfg(); cfg.scene.num_envs = a.envs; cfg.seed = a.seed
+if a.flat: cfg.disable_terrain()
 env = NavbotV3Env(cfg)
 train(env, cfg.observation_space, cfg.action_space, ROOT, a.run, iters=a.iters, horizon=a.horizon, lr=a.lr,
-      seed=a.seed, resume=a.resume, save_every=a.save_every, max_minutes=a.max_minutes)
+      seed=a.seed, resume=a.resume, save_every=a.save_every, max_minutes=a.max_minutes, smooth=a.smooth)
 app.close()

@@ -62,3 +62,6 @@ uv run --extra isaacsim python <project>/scripts/play_v3.py --export          # 
 - Next: retrain with lr 1e-4 and a smoother best-checkpoint rule; sample backward/tall-leg commands more; find the 6.5 deg knee offset and 7 deg lean; then port DR/pushes/terrain into `lab_env_v3.py`. Do not use Newton for navbot (loop wrong, 36 deg).
 - `libXt.so.6` missing (Kit logs MaterialX errors): harmless headless; `sudo apt install libxt6` before rendering/cameras.
 - The workbench's `env.sh`/`setup.sh`/`run_training.sh` still assume conda at `/opt/conda` and `/root`; not updated yet.
+
+## Update 2026-12-02 (night): terrain policy
+Current policy = `policies/policy.pt` = `terrain2_a.pt` (Isaac Lab v3/PhysX, terrain curriculum, 2500 iters). Retrain: `train_v3.py --envs 4096 --iters 2500 --lr 1e-4 --seed 0 --run <name>` from `~/IsaacLab` via `uv run --extra isaacsim python`. Evaluate: `play_v3.py --policy policies/<name>.pt [--flat] [--export]`. Next: port DR/pushes/noise from `lab_env.py`, harder terrain, then MicroDuck.
