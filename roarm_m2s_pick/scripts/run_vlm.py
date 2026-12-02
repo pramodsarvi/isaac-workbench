@@ -27,6 +27,9 @@ parser.add_argument("--seed", type=int, default=7)
 parser.add_argument("--server", default="http://127.0.0.1:8767")
 parser.add_argument("--headless", action="store_true")
 parser.add_argument("--record", action="store_true")
+parser.add_argument("--interactive", action="store_true",
+                    help="keep running; take instructions from the web page on --port")
+parser.add_argument("--port", type=int, default=8780)
 args = parser.parse_args()
 
 from isaacsim import SimulationApp  # noqa: E402
@@ -101,7 +104,7 @@ def look_and_ground(sim, instruction, tag):
             sim.control_step()
         rgb, depth, qm = sim.capture_rgbd()
         g = ground(rgb, instruction)
-        print(f"[vlm]    view {i}: {g['ms'] / 1000:.1f}s  {g['raw'].strip()}", flush=True)
+        say(f"[vlm]    view {i}: {g['ms'] / 1000:.1f}s  {g['raw'].strip()}")
         pick = g.get("pick")
         if args.record:
             img = Image.fromarray(rgb)
@@ -136,7 +139,7 @@ def refine(sim, est, tag):
     new = locate((u - 45, v - 45, u + 45, v + 45), depth, qm)
     if new is None or np.linalg.norm(new["xy"] - est["xy"]) > 0.04:
         return est
-    print(f"[refine] {tag}: {np.round(est['xy'], 3)} -> {np.round(new['xy'], 3)}", flush=True)
+    say(f"[refine] {tag}: {np.round(est['xy'], 3)} -> {np.round(new['xy'], 3)}")
     return new
 
 
@@ -148,9 +151,27 @@ def expert_joint_move(q_from, q_to, n):
 frames = []
 
 
+LIVE = {"jpeg": b"", "log": [], "queue": None}
+
+
+def say(msg):
+    print(msg, flush=True)
+    LIVE["log"].append(msg)
+    del LIVE["log"][:-60]
+
+
+def publish():
+    o = sim.observe()
+    b = io.BytesIO()
+    Image.fromarray(np.concatenate([o["scene"], o["wrist"]], 1)).save(b, "JPEG", quality=85)
+    LIVE["jpeg"] = b.getvalue()
+
+
 def run(targets, sim):
-    for t in targets:
+    for i, t in enumerate(targets):
         sim.control_step(t)
+        if args.interactive and i % 2 == 0:
+            publish()
         if args.record:
             o = sim.observe()
             if len(frames) % 2 == 0 or True:
@@ -166,12 +187,12 @@ for (name, cube), (x, y, yaw) in zip(sim.cubes.items(), ((0.21, -0.09, 0.3), (0.
 for _ in range(FPS):
     sim.control_step()
 
-for k, instruction in enumerate(args.instruction or DEMO):
-    print(f"\n[task]   {instruction}", flush=True)
+def do_task(k, instruction):
+    say(f"[task]   {instruction}")
     pick, obj, place, tgt = look_and_ground(sim, instruction, k)
     if obj is None:
-        print("[task]   VLM did not find the object to pick in any view", flush=True)
-        continue
+        say("[task]   VLM did not find the object to pick in any view")
+        return
     obj = refine(sim, obj, pick["label"])
     if tgt is not None and "tray" not in place.get("label", "").lower():
         tgt = refine(sim, tgt, place["label"])
@@ -180,8 +201,8 @@ for k, instruction in enumerate(args.instruction or DEMO):
         where = f"on '{place['label']}' at {place_xyz.round(3)}"
     else:
         place_xyz, where = None, "in the tray"
-    print(f"[act]    pick '{pick['label']}' at {obj['xy'].round(3)} (top {obj['top']:.3f} m, yaw "
-          f"{np.degrees(obj['yaw']):.0f} deg) -> place {where}", flush=True)
+    say(f"[act]    pick '{pick['label']}' at {obj['xy'].round(3)} (top {obj['top']:.3f} m, yaw "
+          f"{np.degrees(obj['yaw']):.0f} deg) -> place {where}")
     # grasp height from the measured top (works for cubes on the table or on top of another cube)
     plan = expert.plan(sim.q(), obj["xy"], obj["yaw"], slot_index=k, fps=FPS, rng=np.random.default_rng(k),
                        place_xyz=place_xyz, grasp_z=obj["top"] - 0.4 * scene.CUBE)
@@ -189,7 +210,80 @@ for k, instruction in enumerate(args.instruction or DEMO):
     for _ in range(FPS):
         sim.control_step()
     state = {n: sim.cube_pose(n)[0].round(3).tolist() for n in sim.cubes}
-    print(f"[result] cubes now: {state}  in tray: {[n for n in sim.cubes if sim.in_tray(n)]}", flush=True)
+    say(f"[result] cubes now: {state}  in tray: {[n for n in sim.cubes if sim.in_tray(n)]}")
+
+
+if args.interactive:
+    import queue
+    import threading
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    PAGE = b"""<!doctype html><meta charset=utf-8><title>RoArm-M2-S</title>
+<style>body{font:15px system-ui;background:#111;color:#eee;margin:16px;max-width:1100px}
+img{width:100%;image-rendering:auto;border:1px solid #444}input{width:75%;padding:8px;font-size:15px}
+button{padding:8px 14px;font-size:15px}pre{background:#000;padding:8px;height:200px;overflow:auto}</style>
+<h3>RoArm-M2-S &mdash; language control (left: scene camera, right: wrist camera)</h3>
+<img id=f src=/frame.jpg><p><input id=t placeholder="e.g. put the red cube in the tray" autofocus>
+<button onclick=go()>Send</button> <button onclick=rs()>Reset scene</button>
+<pre id=l></pre><script>
+const t=document.getElementById('t');t.onkeydown=e=>{if(e.key=='Enter')go()};
+function go(){fetch('/instruct',{method:'POST',body:t.value});t.value=''}
+function rs(){fetch('/reset',{method:'POST'})}
+setInterval(()=>{document.getElementById('f').src='/frame.jpg?'+Date.now()},250);
+setInterval(async()=>{const r=await fetch('/log');const l=document.getElementById('l');l.textContent=(await r.text());l.scrollTop=l.scrollHeight},800);
+</script>"""
+
+    LIVE["queue"] = queue.Queue()
+
+    class H(BaseHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+        def _send(self, body, ctype):
+            self.send_response(200)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_GET(self):
+            if self.path.startswith("/frame.jpg"):
+                self._send(LIVE["jpeg"], "image/jpeg")
+            elif self.path.startswith("/log"):
+                self._send("\n".join(LIVE["log"]).encode(), "text/plain")
+            else:
+                self._send(PAGE, "text/html")
+
+        def do_POST(self):
+            n = int(self.headers.get("Content-Length", 0))
+            text = self.rfile.read(n).decode().strip()
+            LIVE["queue"].put(("reset", "") if self.path == "/reset" else ("task", text))
+            self._send(b"ok", "text/plain")
+
+    threading.Thread(target=ThreadingHTTPServer(("0.0.0.0", args.port), H).serve_forever, daemon=True).start()
+    say(f"[ui]     open http://<host>:{args.port}/  and type an instruction")
+    k = 0
+    while app.is_running():
+        try:
+            kind, text = LIVE["queue"].get_nowait()
+        except queue.Empty:
+            sim.control_step()
+            publish()
+            continue
+        if kind == "reset":
+            args.seed += 1
+            sim.reset()
+            say("[ui]     scene reset")
+        elif text:
+            do_task(k, text)
+            k += 1
+            run(expert_joint_move(sim.q(), home_pose(), FPS), sim)
+            say("[ui]     done - waiting for the next instruction")
+    app.close()
+    sys.exit(0)
+
+for k, instruction in enumerate(args.instruction or DEMO):
+    do_task(k, instruction)
 
 run(expert_joint_move(sim.q(), home_pose(), FPS), sim)
 if args.record and frames:

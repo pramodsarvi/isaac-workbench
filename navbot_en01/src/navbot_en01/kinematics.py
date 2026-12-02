@@ -41,14 +41,19 @@ def _circle_pts(c1, r1, c2, r2):
     return m + h * n, m - h * n
 
 
+def _cross2(a, b):
+    """z-component of the 2-D cross product (np.cross no longer accepts 2-D vectors in numpy >= 2.5)."""
+    return a[0] * b[1] - a[1] * b[0]
+
+
 def fk(theta):
     """Hip angle (rad, CCW in the x-z plane, 0 = CAD pose) -> dict(K, P, phi, W, ok). `phi` = calf rotation vs CAD pose."""
     K = S + _rot(theta, K0 - S)
     pts = _circle_pts(K, L_KP, B, L_ROD)
     if pts is None: return {"ok": False}
     # pick the assembly branch of the CAD pose: P0 lies on the side of line K->B with this sign
-    ref = np.sign(np.cross(B - K0, P0 - K0))
-    P = next((p for p in pts if np.sign(np.cross(B - K, p - K)) == ref), pts[0])
+    ref = np.sign(_cross2(B - K0, P0 - K0))
+    P = next((p for p in pts if np.sign(_cross2(B - K, p - K)) == ref), pts[0])
     phi = np.arctan2(*(P - K)[::-1]) - _PHI0
     W = K + _rot(phi, W0 - K0)
     return {"ok": True, "K": K, "P": P, "phi": float(phi), "W": W}
