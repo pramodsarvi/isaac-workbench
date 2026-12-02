@@ -12,7 +12,10 @@ build time into `assets/mjcf/` and never committed; the converted USD is git-ign
 DISPLAY=:1 ./run.sh              # GUI on the VNC desktop, standing with demo gains
 ./run.sh --ros2 --steps 0        # ROS 2: /clock /joint_states /tf /odom /imu, in: /joint_command /cmd_vel
 ros2 topic pub --once /joint_command sensor_msgs/msg/JointState "{name: [neck_pitch], position: [0.8]}"
+../common/run_training.sh microduck   # walking RL, detached; tail -f logs/pipeline_*.log
 ```
+
+Reward design: Pollen's microduck_rl velocity task (Apache-2.0, @e3b30dd), ported; differences listed in `velocity_task.py`.
 
 ## Stages
 | Stage | Status | Check |
@@ -22,7 +25,9 @@ ros2 topic pub --once /joint_command sensor_msgs/msg/JointState "{name: [neck_pi
 | 3. MJCF -> USD (Isaac Sim 6.1) | written, **unrun** | `scripts/import_mjcf.py` + `logs/import_report.json` |
 | 4. Stand in PhysX vs MuJoCo | written, **unrun** | `scripts/run_sim.py --headless` (within 1 cm of MuJoCo) |
 | 5. ROS 2 bridge | written, **unrun** | `common/isaac_ros2.py`, `run_sim.py --ros2` |
-| 6. Walking RL | not started | reuse `common/locorl` (as projects 03/04) with REAL gains + delay 3-6 steps |
+| 6a. Pollen walking reward/commands/curricula/obs (port) | **done** (CPU tests) | `src/microduck/velocity_task.py`, `tests/test_velocity_task.py` |
+| 6b. PPO with asymmetric critic + adaptive KL | **done** (CPU tests) | `common/locorl`, `tests/test_train_asym.py` |
+| 6c. Isaac Lab env + training run | written, **unrun** | `../common/run_training.sh microduck` (preflight, quick run, 3000 iters, eval, export) |
 
 ## Servo gains (important)
 Upstream trains with a BAM XL330 actuator model. As a linear PD it is kp ~0.55 N*m/rad, kd ~0.054 (back-EMF), torque cap

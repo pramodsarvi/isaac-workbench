@@ -11,15 +11,17 @@ root = os.path.abspath(a.project); here = os.path.dirname(os.path.abspath(__file
 sys.path[:0] = [os.path.join(root, "src"), here]
 import torch
 PROJECTS = {"open_duck_mini_v2": ("open_duck_mini", "DuckWalkEnv", "DuckWalkCfg"),
-            "navbot_en01": ("navbot_en01", "NavbotEnv", "NavbotCfg")}
+            "navbot_en01": ("navbot_en01", "NavbotEnv", "NavbotCfg"),
+            "microduck": ("microduck", "MicroduckEnv", "MicroduckCfg")}
 pkg, env_cls, cfg_cls = PROJECTS[os.path.basename(root).split("_", 1)[1]]
 m = importlib.import_module(f"{pkg}.lab_env"); cfg = getattr(m, cfg_cls)(); cfg.scene.num_envs = 4
 apply_flags(cfg, a)
-env = getattr(m, env_cls)(cfg); o = env.reset()[0]["policy"]
+env = getattr(m, env_cls)(cfg); od = env.reset()[0]; o = od["policy"]
 assert o.shape == (4, cfg.observation_space), o.shape
+if hasattr(cfg, "critic_space"): assert od["critic"].shape == (4, cfg.critic_space), od["critic"].shape
 for i in range(a.steps):
     o, r, te, tr, _ = env.step(torch.randn(4, cfg.action_space, device=env.device).clamp(-1, 1))
-    assert torch.isfinite(o["policy"]).all() and torch.isfinite(r).all(), f"non-finite at step {i}"
+    assert all(torch.isfinite(x).all() for x in o.values()) and torch.isfinite(r).all(), f"non-finite at step {i}"
 print(f"terrain level {env.terrain_level():.2f}, pushes/DR {'on' if getattr(cfg, 'dr_on', False) else 'off'}")
 print(f"PREFLIGHT OK: obs {tuple(o['policy'].shape)} reward mean {r.mean():.3f}")
 app.close()
