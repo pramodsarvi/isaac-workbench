@@ -6,6 +6,8 @@ Workbench-wide decisions: [../HISTORY.md](../HISTORY.md).
 
 ## Current process (as of 2026-12-02)
 
+**All GPU processes from this session were stopped at the user's request** (training at step ~300/4000, loss 0.18, **no checkpoint saved, so that run is lost**; interactive sim and Qwen server also stopped). To continue: `./train_headless.sh start` (fresh run; needs a fresh `outputs/smolvla_roarm`, which does not exist now), `./run_vlm.sh --headless --interactive` for the language demo.
+
 RoArm-M2-S arm with a camera on it, Isaac Sim 6.1, simulation only.
 
 | Track | State | How to continue |
@@ -43,6 +45,8 @@ Next steps, in order:
 - **2026-12-02** roarm: SmolVLA training started (loss 1.46 -> about 0.2 by step 260; 5-9 s/step on the shared GPU).
 - **2026-12-02** roarm: headless training script (`train_headless.sh`: start/status/resume/stop) and policy export added and tested on short runs; fixed two bugs in the script found by testing (stop killing other workers, resumed runs invisible).
 - **2026-12-02** Write-up page published as an artifact (`roarm_m2s_pick/docs/writeup.html`, includes an explain-like-I'm-five section).
+
+- **2026-12-02** All session GPU processes stopped on request; training run lost (no checkpoint yet at step ~300).
 
 ## Known limits and open questions
 
