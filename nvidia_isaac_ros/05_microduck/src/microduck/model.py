@@ -34,3 +34,7 @@ DEMO = dict(REAL, kp=2.0, kd=0.08, max_torque={j: 0.96 for j in LEG + HEAD})
 GAINS = {"real": REAL, "demo": DEMO}
 CONTROL_DELAY_STEPS = (3, 6)    # upstream actuator lag range (physics steps); use for DR when training
 SPAWN_Z = 0.12                  # upstream trunk_base pos
+
+# Foot contact points relative to their ankle bodies (MJCF sites left_foot/right_foot @ e3b30dd). Kept as constants so
+# the Isaac training env needs only the imported USD; tests/test_velocity_task.py re-checks them against the MJCF.
+FOOT_SITE_OFFSET = {"ankle_left": (0.0, -0.0238, -0.0141), "ankle_right": (0.0, -0.0238, -0.0141)}

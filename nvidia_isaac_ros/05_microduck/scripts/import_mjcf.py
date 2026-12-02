@@ -1,8 +1,11 @@
-"""MJCF -> USD for Microduck in Isaac Sim 6.1, then verify the result against the MuJoCo reference.
+"""MJCF -> USD for Microduck with Isaac Sim 6.1's own importer (isaacsim.asset.importer.mjcf.MJCFImporter, the path
+the IsaacSim skill `urdf-mjcf-to-usd-conversion` recommends), then verify the USD against the MuJoCo reference.
+Isaac's asset library has no Microduck (checked: IsaacSim source/docs/skills; run scripts/find_isaac_asset.py on the
+GPU box to check the live asset root), so Pollen's MJCF is the source and the USD written here is the Isaac asset.
     python scripts/fetch_model.py && python scripts/check_model.py      # once (check_model needs `pip install mujoco`)
-    python scripts/import_mjcf.py                                     # -> assets/usd/microduck/microduck.usda
-Not yet run on a GPU box: the 6.1 MJCF importer API is tried in two forms (new class API, legacy kit commands);
-the one that works is recorded in logs/import_report.json. Exit code != 0 if the checks fail."""
+    python scripts/import_mjcf.py                                     # -> assets/usd/microduck/...
+Config fields follow MJCFImporterConfig in 6.1 (source/libraries/isaacsim/asset/importer/mjcf/python/impl/config.py).
+The deprecated MJCFCreateAsset command is only a fallback. Exit code != 0 if the checks fail."""
 import argparse, dataclasses, glob, inspect, json, os, shutil, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "src"))
@@ -18,7 +21,7 @@ if not os.path.exists(a.mjcf):
 from isaacsim import SimulationApp
 app = SimulationApp({"headless": True})
 from isaacsim.core.utils.extensions import enable_extension
-for e in ("isaacsim.asset.importer.mjcf", "isaacsim.robot.schema"):
+for e in ("omni.scene.optimizer.core", "isaacsim.robot.schema", "isaacsim.asset.importer.mjcf"):   # as mjcf_import.py does
     try: enable_extension(e)
     except Exception as ex: print("extension", e, "not enabled:", ex)
 app.update()
@@ -26,9 +29,13 @@ from pxr import Usd, UsdPhysics, PhysxSchema
 
 shutil.rmtree(a.out, ignore_errors=True); os.makedirs(a.out)     # importers do not overwrite (they add _1, _2 ...)
 target = os.path.join(a.out, "microduck.usda")
-WANT = dict(mjcf_path=a.mjcf, usd_path=a.out, fix_base=False, import_sites=True, import_inertia_tensor=True,
-            self_collision=False, allow_self_collision=False, make_default_prim=True, create_physics_scene=False,
-            joint_drive_type="force", joint_target_type="position", robot_type="Humanoid")
+KP, KD = REAL["kp"], REAL["kd"]      # SI (N*m/rad); MuJoCo position actuator: gain [kp], bias [0, -kp, -kd]
+WANT = dict(mjcf_path=a.mjcf, usd_path=a.out, import_scene=False, merge_mesh=False, collision_from_visuals=False,
+            allow_self_collision=False, robot_type="Humanoid", fix_base=False,
+            joint_drive_type="force", joint_target_type="position",
+            override_gain_type="fixed", override_bias_type="affine",
+            override_gain_prm=[KP] + [0.0] * 9, override_bias_prm=[0.0, -KP, -KD] + [0.0] * 7,
+            run_asset_transformer=True, run_multi_physics_conversion=True)
 
 
 def filtered(cls, want):

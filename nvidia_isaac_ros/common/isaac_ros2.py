@@ -6,7 +6,8 @@ Builds one OmniGraph per interface so that a node-name mismatch in one does not 
     ... each step: cmd = isaac_ros2.read_cmd_vel(); q = isaac_ros2.read_joint_command()
 
 Topics: /clock, /joint_states, /tf, /odom (+ odom->base tf), /imu, in: /joint_command (sensor_msgs/JointState),
-/cmd_vel (geometry_msgs/Twist). Not yet run on a GPU box: node type names follow the 5.x/6.x bridge and are unverified."""
+/cmd_vel (geometry_msgs/Twist). Node type names checked against the Isaac Sim 6.1 source (isaacsim.ros2.nodes graph_api.py,
+tests, OgnIsaacReadIMU.ogn); not yet run on a GPU box."""
 import omni.graph.core as og
 
 K = og.Controller.Keys
@@ -65,10 +66,14 @@ def imu(imu_prim, path="/ROS2/IMU"):
 
 
 def make_imu_sensor(parent_body, name="imu_sensor"):
-    """Create an Isaac IMU sensor under a rigid body; returns its prim path."""
-    from isaacsim.sensors.physics import IMUSensor
+    """Create an Isaac IMU sensor prim under a rigid body; returns its path. 6.x: isaacsim.sensors.experimental.physics.IMU
+    (as in isaacsim.sensors.physics.examples/imu_sensor.py); IsaacReadIMU lives in isaacsim.sensors.physics.nodes."""
+    from isaacsim.core.utils.extensions import enable_extension
+    for e in ("isaacsim.sensors.experimental.physics", "isaacsim.sensors.physics.nodes"):
+        enable_extension(e)
     path = f"{parent_body}/{name}"
-    IMUSensor(prim_path=path, name=name, frequency=200)
+    from isaacsim.sensors.experimental.physics import IMU
+    IMU.create(path, translations=[[0.0, 0.0, 0.0]], orientations=[[1.0, 0.0, 0.0, 0.0]])
     return path
 
 
