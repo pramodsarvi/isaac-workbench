@@ -27,8 +27,13 @@ Next: `./setup_lab.sh`, then `./train.sh`, fixing Isaac Lab API calls in `lab_en
 - **2026-12-02** numpy fix pushed (`b44a83c` range).
 
 ## Known limits and open questions
-- `lab_env.py` API calls (written from memory) and the training task are unrun.
-- Isaac Lab is not installed on this machine (`setup_lab.sh` not run).
+- `lab_env.py` (pre-v3 API, with DR + terrain) still unported; `lab_env_v3.py` is the minimal working version.
+- Policy weak backward / tall legs; knee offset ~6.5 deg and 7 deg lean unexplained; nothing tested with noise, pushes or terrain.
 
 - **2026-12-02 Training pipeline finalised (unrun, authored on a Mac without GPU).** Project moved to `nvidia_isaac_ros/`; PPO + loop shared in `nvidia_isaac_ros/common/locorl`; one launcher `common/run_training.sh` (checks, assets, preflight, quick run, resumable full run, eval/export) with failure handling listed in `nvidia_isaac_ros/TRAINING_PLAN.md`. Order chosen by the user: duck first, then navbot.
 - **2026-12-02 Sim-to-real features added (unrun).** Domain randomisation (friction, mass, actuator gains, pushes, motor strength, 20 ms action delay, sensor noise) and procedural terrain with a curriculum, shared in `common/locorl/{randomization,terrain}.py`, on by default. Each can be switched off (`--no-dr`, `--no-terrain`) and the launcher drops them automatically if they fail preflight. Reason: user asked for sim-to-real robustness and terrain before any real-robot attempt.
+
+- **2026-12-02 New machine, Isaac Lab v3 port; first policy trained.** H100 box, user `ubuntu`, no conda. Isaac Sim 6.2.0 standalone in `~/isaacsim`; Isaac Lab `main` (v3.1, targets Isaac Sim 6.2) in `~/IsaacLab` with its uv env and the pinned `isaacsim` 6.2.0.0 wheel. Model rebuilt (`.venv-cad`), URDF imported, PhysX leg sweep within ~1 deg of `kinematics.fk` again (6.2).
+- **2026-12-02 Decision: train navbot on PhysX, not Newton.** Newton/MuJoCo-Warp loads the USD (loop joints kept out of the articulation) but its knee differed from `kinematics.fk` by up to 36 deg over the same sweep; cause not found. PhysX is the only backend with the loop verified.
+- **2026-12-02 Minimal Isaac Lab v3 env** `src/navbot_en01/lab_env_v3.py` (flat ground, no DR/terrain yet) + `scripts/{smoke_v3,train_v3,play_v3}.py`. v3 API changes hit: `joint_effort_limit` replaces `effort_limit_sim`, no `--headless` flag (headless by default), data fields are wrapped (`.torch`), writes are `*_to_sim_index`, quaternions are xyzw, backend chosen with `SimulationCfg(physics=PhysxCfg())`. The old `lab_env.py`/`train.py`/`play.py` still target the pre-v3 API.
+- **2026-12-02 Result: 1000 iters, 4096 envs, ~11 min (lr 3e-4).** Best ep_ret 3749/~4000. Nominal eval (`play_v3.py`): stands and tracks forward 0.2-0.4 m/s with 0 falls; backward (-0.2) 55 resets and yaw drift 0.27 rad/s; leg 85 mm 48 resets; leg 45 mm 7 resets; yaw 1.0 overshoots to 1.36. Constant ~7 deg lean; passive knee ~6.5 deg off the four-bar table (10 deg at 45 mm). Training degraded late (falls 9-14/iter after it 980) so the saved best checkpoint is a noisy pick.

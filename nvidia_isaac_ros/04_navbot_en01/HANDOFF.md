@@ -49,3 +49,16 @@ Wheel torque = Kp*pitch + Kd*pitch_rate + Kv*(v - v_cmd) on both wheels, yaw by 
 - `run_sim.py --headless` used to loop forever; it now defaults to 1200 steps.
 - `tools/new_project.sh` uses GNU sed (fails on macOS).
 - Do not `pkill -f` with broad patterns (matches your own shell / other users' jobs); kill by pid.
+
+## UPDATE 2026-12-02 (H100 box, Isaac Lab v3 / Isaac Sim 6.2, PhysX)
+Run from `~/IsaacLab` with `export OMNI_KIT_ACCEPT_EULA=YES ACCEPT_EULA=Y PRIVACY_CONSENT=Y OMNI_KIT_ALLOW_ROOT=1`:
+```bash
+uv run --extra isaacsim python <project>/scripts/smoke_v3.py --envs 1024     # builds env, random/zero actions
+uv run --extra isaacsim python <project>/scripts/train_v3.py --envs 4096 --iters 1000 --run balance_v3   # ~11 min
+uv run --extra isaacsim python <project>/scripts/play_v3.py --export          # 7-command eval + TorchScript/ONNX
+```
+- Model assets are git-ignored: rebuild with `.venv-cad` (`uv venv --python 3.12 .venv-cad; uv pip install --python .venv-cad/bin/python cadquery-ocp numpy`), `scripts/build_model.py`, then `~/isaacsim/python.sh scripts/import_urdf.py`.
+- Policy: `policies/balance_v3.pt` (also `policy.pt`, export in `policies/export/`). Stands and tracks forward; weak backward / tall legs (see HISTORY).
+- Next: retrain with lr 1e-4 and a smoother best-checkpoint rule; sample backward/tall-leg commands more; find the 6.5 deg knee offset and 7 deg lean; then port DR/pushes/terrain into `lab_env_v3.py`. Do not use Newton for navbot (loop wrong, 36 deg).
+- `libXt.so.6` missing (Kit logs MaterialX errors): harmless headless; `sudo apt install libxt6` before rendering/cameras.
+- The workbench's `env.sh`/`setup.sh`/`run_training.sh` still assume conda at `/opt/conda` and `/root`; not updated yet.
