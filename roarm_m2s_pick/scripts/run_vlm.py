@@ -48,7 +48,7 @@ from roarm import perception, scene  # noqa: E402
 from roarm.sim_env import FPS, RoArmSim, home_pose  # noqa: E402
 
 LOGS = os.path.join(ROOT, "logs")
-VIEWS = (0.0, 0.65, -0.65)
+VIEWS = (0.0, 0.65, -0.65, -1.5)  # last one looks at the tray (a cube sitting in it is invisible otherwise)
 
 
 def ground(rgb, instruction):
@@ -110,6 +110,23 @@ def colour_ok(instruction, label):
     return not want or any(c in label.lower() for c in want)
 
 
+def box_colour_ok(rgb, box, instruction):
+    """Pixel check: the box must really contain the colour named for the object to pick (labels from the VLM can be
+    wrong: it happily calls a red cube 'blue cube')."""
+    want = [c for c in COLOURS if c in instruction.lower().split("tray")[0].split(" in ")[0].split(" on ")[0]]
+    if not want:
+        return True
+    x0, y0, x1, y1 = [int(v) for v in box]
+    h, w = rgb.shape[:2]
+    patch = rgb[max(y0, 0):min(y1, h), max(x0, 0):min(x1, w)].astype(int)
+    if patch.size == 0:
+        return False
+    r, g, b = patch[..., 0], patch[..., 1], patch[..., 2]
+    dom = {"red": (r > g + 40) & (r > b + 40), "green": (g > r + 25) & (g > b + 25), "blue": (b > r + 40) & (b > g + 20)}
+    frac = dom[want[0]].mean()
+    return frac > 0.12
+
+
 def free_table_spot(sim, avoid_xy=()):
     """Reachable table point away from the tray, from the other cubes and from `avoid_xy`; scored by clearance."""
     others = [sim.cube_pose(n)[0][:2] for n in sim.cubes] + [np.asarray(a) for a in avoid_xy]
@@ -144,6 +161,9 @@ def look_and_ground(sim, instruction, tag):
         pick = g.get("pick")
         if pick and not colour_ok(instruction, pick.get("label", "")):
             say(f"[vlm]    view {i}: rejected '{pick['label']}' (instruction asks for a different colour)")
+            pick = None
+        if pick and pick.get("box") and not box_colour_ok(rgb, pick["box"], instruction):
+            say(f"[vlm]    view {i}: rejected '{pick['label']}' box: wrong colour inside the box")
             pick = None
         if args.record:
             img = Image.fromarray(rgb)
