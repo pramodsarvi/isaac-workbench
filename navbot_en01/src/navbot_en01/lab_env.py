@@ -14,7 +14,7 @@ from isaaclab.utils import configclass
 from navbot_en01.tables import LegTables
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-USD = os.path.join(ROOT, "assets/usd/navbot_en01/navbot_en01.usd")
+USD = os.path.join(ROOT, "assets/usd/navbot_en01/navbot_en01/navbot_en01.usda")
 INFO = json.load(open(os.path.join(ROOT, "assets/model/model_info.json")))
 WHEEL_R = INFO["wheel_radius"]
 

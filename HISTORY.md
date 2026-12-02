@@ -8,11 +8,12 @@ gotchas live in each project's `HANDOFF.md`.
 | Project | History | State on 2026-12-02 |
 |---|---|---|
 | [roarm_m2s_pick](roarm_m2s_pick/HISTORY.md) | active | language control working; SmolVLA fine-tune running, not evaluated |
-| [navbot_en01](navbot_en01/HISTORY.md) | parked | model builds; Isaac Sim URDF import fails |
-| [micro_duck](micro_duck/HISTORY.md) | not re-run here | written on a Mac, Isaac steps unrun |
+| [navbot_en01](navbot_en01/HISTORY.md) | parked after stage 2 | imports; four-bar loop verified in PhysX; Isaac Lab/training unrun |
+| [micro_duck](micro_duck/HISTORY.md) | stage 2 done | imports; 35 s trick show ran upright in PhysX; training unrun |
 | [jetbot_lidar_nav](jetbot_lidar_nav/HISTORY.md) | not re-run here | trained policy and demo exist |
 
 ## Decisions that apply to every project
+- **2026-12-02 Every URDF import script must select the `Physics` variant (physx) and clear its previous output.** Isaac Sim 6.1's importer defaults to no physics and never overwrites.
 - **2026-12-02 Never pip-install into the `env_isaacsim` conda env.** Extra tools go in their own venv (`.venv-models`, `.venv-cad`).
 - **2026-12-02 Model weights stay out of git.** Checkpoints are about 0.9 GB each, `push_stage.sh` refuses files over 50 MB and Git LFS is not installed. Share weights via the Hugging Face Hub (needs a token the user enters themselves); nothing is uploaded yet.
 - **2026-12-02 The GPU is shared with other people's jobs.** Never kill processes we did not start; kill by pid or process group, not broad `pkill -f` patterns (they match our own shell and other workers). Throttle idle rendering.
@@ -21,5 +22,6 @@ gotchas live in each project's `HANDOFF.md`.
 - **2026-12-02 This machine:** A100 80 GB, 252 cores, fresh disk. Host-wide defaults sized for few cores break things (e.g. one video-decoder thread per core stalled training; see `roarm_m2s_pick/HISTORY.md`).
 
 ## Timeline
+- **2026-12-02** micro_duck and navbot_en01 imported into Isaac Sim at the user's request. Same root cause in both (and roarm): the 6.1 URDF importer leaves the `Physics` variant unselected, so no physics until it is set to `physx`; it also never overwrites, so output paths drift. Fixed in both importer scripts.
 - **2026-12-02** Fresh machine; environments rebuilt from the repo. Worked on `navbot_en01` first, then switched to `roarm_m2s_pick` at the user's request.
 - **2026-12-02** Per-project `HISTORY.md` files introduced (this file became the index); `templates/project/HISTORY.md` added so new projects get one.

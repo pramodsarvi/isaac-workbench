@@ -7,8 +7,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "src"))
 p = argparse.ArgumentParser()
 p.add_argument("--headless", action="store_true"); p.add_argument("--steps", type=int, default=0)
-p.add_argument("--usd", default=os.path.join(ROOT, "assets/usd/navbot_en01/navbot_en01.usd"))
+p.add_argument("--usd", default=os.path.join(ROOT, "assets/usd/navbot_en01/navbot_en01/navbot_en01.usda"))
 a = p.parse_args()
+if a.headless and a.steps == 0:
+    a.steps = 1200   # headless has no window to close: default to one sweep period (+20%) instead of running forever
 from isaacsim import SimulationApp
 app = SimulationApp({"headless": a.headless})
 import numpy as np

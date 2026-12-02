@@ -13,7 +13,7 @@ from isaaclab.utils import configclass
 from micro_duck.tricks import STAND
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-USD = os.path.join(ROOT, "assets/usd/micro_duck/micro_duck.usd")
+USD = os.path.join(ROOT, "assets/usd/micro_duck/robot/robot.usda")
 LEG = ["left_hip_yaw", "left_hip_roll", "left_hip_pitch", "left_knee", "left_ankle",
        "right_hip_yaw", "right_hip_roll", "right_hip_pitch", "right_knee", "right_ankle"]
 

@@ -1,7 +1,6 @@
 # micro_duck: Open Duck Mini v2 in Isaac Sim 6.1
 
-Bipedal 16-DoF duck (Apache-2.0, from apirrone/Open_Duck_Mini; license in assets/). Built on a Mac with no GPU; every
-Isaac Sim step is written but **not yet run**. Start on the GPU box:
+Bipedal 16-DoF duck (Apache-2.0, from apirrone/Open_Duck_Mini; license in assets/). Built on a Mac with no GPU; the URDF import and trick show have since been run on a GPU box (2026-12-02, see HISTORY.md); Isaac Lab training is still unrun. Start on the GPU box:
 
 ```bash
 ./setup_gpu.sh                              # venv + isaacsim 6.1 + URDF -> USD

@@ -5,21 +5,25 @@ stage or change of direction, and keep "Current process" up to date. Gotchas and
 Workbench-wide decisions: [../HISTORY.md](../HISTORY.md).
 
 ## Current process (as of 2026-12-02)
-Stage 1 (CAD -> URDF + kinematics, CPU) works. **Blocked at Isaac Sim import:** `scripts/import_urdf.py` ends with
-`AssertionError: link names changed by the importer` (bodies list came back empty). Nothing has trained or run in Isaac Lab yet.
-Next: print the importer's real body/joint names, adjust the lookups, then follow the HANDOFF "first things to do" list.
+Stage 2 done on the A100 box: **URDF imports into Isaac Sim, the four-bar loop closes (0.0000 mm attachment mismatch) and the
+leg sweep matches the kinematics in PhysX (knee within ~1 deg over the whole hip range).** Not yet done: Isaac Lab is not
+installed here (`./setup_lab.sh`), so `lab_env.py` and training are unrun; `run_policy.py` (ROS 2) is unrun.
+Next: `./setup_lab.sh`, then `./train.sh`, fixing Isaac Lab API calls in `lab_env.py` (written from memory), see HANDOFF.md.
 
 ## Decisions
+- **2026-12-02 Select the `Physics` variant = physx in every importer script, and clear the previous generated USD before importing.** The Isaac Sim 6.1 URDF importer leaves it unselected (no physics) and never overwrites (writes `_1`, `_2` dirs), which moved the output path.
+- **2026-12-02 `run_sim.py --headless` defaults to 1200 steps** (it looped forever and hung a shell).
 - **2026-12-02 Parked in favour of `roarm_m2s_pick`.** The user wanted the arm project working end to end with a trained VLA; navbot had been started first because its handoff said "first things to do on the GPU".
 - **2026-12-02 `cadquery-ocp` goes in a separate `.venv-cad`, not the Isaac conda env** (that env must not be pip-modified). The venv got base Python 3.14 + numpy 2.5.5.
 - **2026-12-02 Fixed `np.cross` on 2-D vectors** in `kinematics.py` with an explicit `_cross2()`: numpy >= 2.5 rejects 2-D cross products. Verified on the CPU earlier on a Mac with older numpy.
 - **Earlier (Mac, no GPU):** model rebuilt from upstream CAD (unlicensed, so `assets/model` and `assets/usd` are git-ignored); four-bar linkage modelled from CAD pivots; PPO core smoke-tested in micro_duck.
 
 ## Timeline
+- **2026-12-02** Import fixed and verified: `import_urdf.py` now selects the `Physics` variant (PhysX) and clears its previous output; 9 bodies, 8 joints, loops OK. Output path is `assets/usd/navbot_en01/navbot_en01/navbot_en01.usda` (scripts updated). `./run.sh --headless` sweep: knee within ~1 deg of `kinematics.fk` (e.g. hip -39.2 -> knee 84.1, expected 83.5).
 - **2026-12-02** `build_model.py` ran on the A100 box: 74 parts, 0.350 kg, hip limits -41.2..10 deg. `check_model.py`: loop-closure error 0.002 um over the hip range.
-- **2026-12-02** `import_urdf.py` failed (see Current process).
+- **2026-12-02** First `import_urdf.py` run failed: the importer leaves the USD `Physics` variant unselected, so no rigid bodies were visible (same cause as in roarm and micro_duck).
 - **2026-12-02** numpy fix pushed (`b44a83c` range).
 
 ## Known limits and open questions
-- Isaac Sim / Isaac Lab steps, `lab_env.py` API calls (written from memory) and the training task are all unrun.
+- `lab_env.py` API calls (written from memory) and the training task are unrun.
 - Isaac Lab is not installed on this machine (`setup_lab.sh` not run).

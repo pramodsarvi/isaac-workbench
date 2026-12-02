@@ -1,8 +1,8 @@
-"""assets/model/navbot_en01.urdf -> assets/usd/navbot_en01/navbot_en01.usd, then add what URDF cannot express:
+"""assets/model/navbot_en01.urdf -> assets/usd/navbot_en01/navbot_en01/navbot_en01.usda, then add what URDF cannot express:
 the two loop-closing revolute joints (rod_s <-> calf_s at pivot P, excluded from the articulation tree) and the drives.
     python scripts/build_model.py && python scripts/import_urdf.py        (run import with Isaac Sim's python)
 """
-import argparse, json, os, sys
+import argparse, glob, json, os, shutil, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 p = argparse.ArgumentParser()
 p.add_argument("--urdf", default=os.path.join(ROOT, "assets/model/navbot_en01.urdf"))
@@ -20,11 +20,16 @@ from isaacsim.asset.importer.urdf import URDFImporter, URDFImporterConfig
 cfg = URDFImporterConfig(urdf_path=a.urdf, usd_path=a.out, merge_fixed_joints=False, fix_base=False,
                          collision_from_visuals=False, allow_self_collision=False,
                          joint_drive_type="force", joint_target_type="position", robot_type="Wheeled")
+# the importer never overwrites (it would write navbot_en01_1/, ...): clear our previous generated output first
+for old in glob.glob(os.path.join(a.out, "*")):
+    shutil.rmtree(old) if os.path.isdir(old) else os.remove(old)
 usd_path = URDFImporter(cfg).import_urdf()
 print("imported:", usd_path)
 
 from pxr import Gf, Usd, UsdGeom, UsdPhysics
 stage = Usd.Stage.Open(usd_path)
+# The converter leaves the "Physics" variant unselected (= no rigid bodies, no joints on the stage). Default it to PhysX.
+stage.GetDefaultPrim().GetVariantSets().GetVariantSet("Physics").SetVariantSelection("physx")
 bodies = {pr.GetName(): pr for pr in stage.Traverse() if pr.HasAPI(UsdPhysics.RigidBodyAPI)}
 joints = {pr.GetName(): pr for pr in stage.Traverse() if pr.IsA(UsdPhysics.Joint)}
 print("bodies:", sorted(bodies)); print("joints:", sorted(joints))

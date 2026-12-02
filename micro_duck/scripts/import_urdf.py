@@ -1,7 +1,7 @@
 """URDF -> USD for Open Duck Mini v2.  Run with Isaac Sim's python (GPU not required for conversion).
-    python scripts/import_urdf.py            # -> assets/usd/micro_duck/micro_duck.usd
+    python scripts/import_urdf.py            # -> assets/usd/micro_duck/robot/robot.usda
 """
-import argparse, os
+import argparse, glob, os, shutil
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 p = argparse.ArgumentParser()
 p.add_argument("--urdf", default=os.path.join(ROOT, "assets/urdf/robot.urdf"))
@@ -28,5 +28,14 @@ cfg = URDFImporterConfig(
     override_joint_stiffness=a.kp, override_joint_damping=a.kd,
     robot_type="Humanoid",
 )
-print("USD written:", URDFImporter(cfg).import_urdf())
+# the importer never overwrites (it would write robot_1/, robot_2/, ...): clear our previous generated output first
+for old in glob.glob(os.path.join(a.out, "robot*")):
+    shutil.rmtree(old)
+usd_file = URDFImporter(cfg).import_urdf()
+# The converter leaves the "Physics" variant unselected (= no physics, no articulation root). Default it to PhysX.
+from pxr import Usd
+layer_stage = Usd.Stage.Open(usd_file)
+layer_stage.GetDefaultPrim().GetVariantSets().GetVariantSet("Physics").SetVariantSelection("physx")
+layer_stage.GetRootLayer().Save()
+print("USD written:", usd_file, "(Physics variant = physx)")
 app.close()

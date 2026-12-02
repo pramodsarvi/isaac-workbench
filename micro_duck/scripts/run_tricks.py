@@ -7,7 +7,7 @@ import argparse, os, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "src"))
 p = argparse.ArgumentParser()
-p.add_argument("--usd", default=os.path.join(ROOT, "assets/usd/micro_duck/micro_duck.usd"))
+p.add_argument("--usd", default=os.path.join(ROOT, "assets/usd/micro_duck/robot/robot.usda"))
 p.add_argument("--headless", action="store_true")
 p.add_argument("--trick", default="show", help="'show' or one of micro_duck.tricks.TRICKS")
 p.add_argument("--loops", type=int, default=1)
