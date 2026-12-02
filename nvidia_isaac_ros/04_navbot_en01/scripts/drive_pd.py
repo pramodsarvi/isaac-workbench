@@ -9,7 +9,7 @@ Legs are position-held at a fixed leg length through the real four-bar tables (s
 """
 import argparse, itertools, json, os, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path[:0] = [os.path.join(ROOT, "src"), os.path.join(os.path.dirname(ROOT), "tools")]
+sys.path[:0] = [os.path.join(ROOT, "src"), os.path.join(os.path.dirname(os.path.dirname(ROOT)), "tools")]
 GAINS_FILE = os.path.join(ROOT, "logs/pd_gains.json")
 p = argparse.ArgumentParser()
 p.add_argument("--usd", default=os.path.join(ROOT, "assets/usd/navbot_en01/navbot_en01/navbot_en01.usda"))

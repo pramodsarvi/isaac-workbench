@@ -7,7 +7,7 @@ Built on a Mac with no GPU: CAD, kinematics and URDF are verified on CPU; every 
 
 ## Quick start (GPU box)
 ```bash
-source ../env.sh && ../setup.sh              # workbench env
+source ../../env.sh && ../../setup.sh              # workbench env
 pip install cadquery-ocp                      # for build_model.py only
 python scripts/build_model.py                 # clones upstream, writes assets/model/{urdf,meshes,model_info.json}
 python scripts/check_model.py                 # CPU: loop closes to < 1 um over the whole hip range

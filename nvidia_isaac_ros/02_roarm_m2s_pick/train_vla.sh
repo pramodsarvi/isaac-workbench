@@ -5,7 +5,7 @@ set -e
 cd "$(dirname "$0")"
 # the models venv sits on top of the Isaac conda env; its sqlite/icu need the conda libstdc++
 export LD_LIBRARY_PATH=/opt/conda/envs/env_isaacsim/lib:${LD_LIBRARY_PATH}
-exec ../.venv-models/bin/lerobot-train \
+exec ../../.venv-models/bin/lerobot-train \
   --policy.path=lerobot/smolvla_base \
   --policy.empty_cameras=1 \
   --policy.push_to_hub=false \

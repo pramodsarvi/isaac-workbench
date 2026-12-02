@@ -13,7 +13,7 @@ README, the training log and git history. Read `HISTORY.md` and `README.md` too.
 
 ## Run it
 ```bash
-source ../env.sh
+source ../../env.sh
 ./run.sh --policy policies/policy.pt --headless --steps 3000     # GUI on the VNC desktop: DISPLAY=:1 ./run.sh --policy policies/policy.pt
 python scripts/train_ppo.py --resume --iters 400                 # continue training (no Isaac Sim needed, just torch + CUDA)
 python scripts/evaluate.py --policy policies/policy.pt --episodes 4096

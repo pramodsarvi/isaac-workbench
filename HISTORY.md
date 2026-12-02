@@ -26,3 +26,5 @@ gotchas live in each project's `HANDOFF.md`.
 - **2026-12-02** micro_duck and navbot_en01 imported into Isaac Sim at the user's request. Same root cause in both (and roarm): the 6.1 URDF importer leaves the `Physics` variant unselected, so no physics until it is set to `physx`; it also never overwrites, so output paths drift. Fixed in both importer scripts.
 - **2026-12-02** Fresh machine; environments rebuilt from the repo. Worked on `navbot_en01` first, then switched to `roarm_m2s_pick` at the user's request.
 - **2026-12-02** Per-project `HISTORY.md` files introduced (this file became the index); `templates/project/HISTORY.md` added so new projects get one.
+
+- **2026-12-02** Projects moved to `nvidia_isaac_ros/NN_<name>` (numbered by complexity). Project-relative workbench paths are now `../../`. Locomotion RL (duck, then navbot) shares `nvidia_isaac_ros/common/locorl` and `common/run_training.sh`; see `nvidia_isaac_ros/TRAINING_PLAN.md`.

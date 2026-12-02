@@ -9,7 +9,7 @@ Isaac Sim 6.1. Simulation only.
 
 ## Run
 ```bash
-source ../env.sh
+source ../../env.sh
 ./run.sh                          # GUI (VirtualGL on VNC :1)
 ./run.sh --headless --record      # writes logs/demo.gif, logs/wrist_view*.png (detections)
 ./run.sh --headless --seed 3      # other random cube layout
@@ -41,9 +41,9 @@ every 1/15 s it gets the scene camera, the wrist camera, the 4 joint angles and 
 
 ```bash
 # 1. record demonstrations with the scripted expert (Isaac env; ~9 s/episode, only successes kept)
-source ../env.sh && python scripts/collect_demos.py --episodes 200 --seed 101 --out data/raw/run1
+source ../../env.sh && python scripts/collect_demos.py --episodes 200 --seed 101 --out data/raw/run1
 # 2. convert to a LeRobot dataset (models venv)
-../.venv-models/bin/python tools/to_lerobot.py --raw data/raw --out data/lerobot/roarm_pick
+../../.venv-models/bin/python tools/to_lerobot.py --raw data/raw --out data/lerobot/roarm_pick
 # 3. fine-tune SmolVLA
 ./train_vla.sh                                # outputs/smolvla_roarm/checkpoints/...
 # 4. closed loop in Isaac Sim (starts the policy server automatically)
@@ -51,10 +51,10 @@ source ../env.sh && python scripts/collect_demos.py --episodes 200 --seed 101 --
 ./run_vla.sh --task "pick up the blue cube and put it in the tray"   # GUI
 ```
 Pieces: `src/roarm/sim_env.py` (shared sim env, 15 Hz control), `src/roarm/expert.py` (scripted teacher using
-ground-truth cube poses), `src/roarm/vla_server.py` (SmolVLA over localhost HTTP, runs in `../.venv-models`),
+ground-truth cube poses), `src/roarm/vla_server.py` (SmolVLA over localhost HTTP, runs in `../../.venv-models`),
 `scripts/run_vla.py` (sim client + evaluation). Camera keys follow smolvla_base: `camera1` = scene, `camera2` = wrist.
 
-**Environments.** Isaac Sim runs in conda `env_isaacsim`; LeRobot runs in `../.venv-models` (a venv layered on that
+**Environments.** Isaac Sim runs in conda `env_isaacsim`; LeRobot runs in `../../.venv-models` (a venv layered on that
 env so it reuses its CUDA torch; it has its own cu128 torchvision/torchaudio because the env's are mismatched builds,
 and needs `LD_LIBRARY_PATH=/opt/conda/envs/env_isaacsim/lib`, which the scripts set). Datasets and checkpoints live
 in `data/` and `outputs/` (not in git).

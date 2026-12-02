@@ -29,3 +29,5 @@ Next: `./setup_lab.sh`, then `./train.sh`, fixing Isaac Lab API calls in `lab_en
 ## Known limits and open questions
 - `lab_env.py` API calls (written from memory) and the training task are unrun.
 - Isaac Lab is not installed on this machine (`setup_lab.sh` not run).
+
+- **2026-12-02 Training pipeline finalised (unrun, authored on a Mac without GPU).** Project moved to `nvidia_isaac_ros/`; PPO + loop shared in `nvidia_isaac_ros/common/locorl`; one launcher `common/run_training.sh` (checks, assets, preflight, quick run, resumable full run, eval/export) with failure handling listed in `nvidia_isaac_ros/TRAINING_PLAN.md`. Order chosen by the user: duck first, then navbot.

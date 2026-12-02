@@ -13,22 +13,22 @@ cd "$(dirname "$0")"
 STEPS="${STEPS:-4000}"; SAVE_FREQ="${SAVE_FREQ:-500}"; WORKERS="${WORKERS:-12}"; BATCH="${BATCH:-auto}"
 NAME="${NAME:-smolvla_roarm}"; OUT="outputs/$NAME"; if [ "$NAME" = smolvla_roarm ]; then LOG="logs/train_smolvla.log"; else LOG="logs/train_${NAME}.log"; fi; PIDF="outputs/${NAME}.pid"
 DATA="data/lerobot/roarm_pick"
-MODELS_PY="../.venv-models/bin/python"
+MODELS_PY="../../.venv-models/bin/python"
 mkdir -p outputs logs
 
 trainer_pid() { pgrep -f "[l]erobot-train.*(--output_dir=$OUT|$OUT/)" | head -1; }   # fresh runs pass --output_dir, resumed ones --config_path=$OUT/...
 running() { [ -n "$(trainer_pid)" ]; }
 
 preflight() {
-  [ -x "$MODELS_PY" ] || { echo "no ../.venv-models: run ../setup.sh --models"; exit 1; }
-  grep -q "workbench patch" ../.venv-models/lib/python3*/site-packages/lerobot/datasets/video_utils.py 2>/dev/null \
-    || { echo "decoder-thread patch missing (training stalls on many-core hosts): run ../setup.sh --models"; exit 1; }
+  [ -x "$MODELS_PY" ] || { echo "no ../../.venv-models: run ../../setup.sh --models"; exit 1; }
+  grep -q "workbench patch" ../../.venv-models/lib/python3*/site-packages/lerobot/datasets/video_utils.py 2>/dev/null \
+    || { echo "decoder-thread patch missing (training stalls on many-core hosts): run ../../setup.sh --models"; exit 1; }
   [ -f "$DATA/meta/info.json" ] || { cat <<EOF
 dataset $DATA not found. Build it first:
-  source ../env.sh
+  source ../../env.sh
   python scripts/collect_demos.py --episodes 150 --seed 100 --out data/raw/run0
   python scripts/collect_demos.py --episodes 150 --seed 101 --out data/raw/run1      # stagger the starts
-  LD_LIBRARY_PATH=\$CONDA_PREFIX/lib ../.venv-models/bin/python tools/to_lerobot.py --raw data/raw --out $DATA
+  LD_LIBRARY_PATH=\$CONDA_PREFIX/lib ../../.venv-models/bin/python tools/to_lerobot.py --raw data/raw --out $DATA
 EOF
     exit 1; }
   nvidia-smi >/dev/null 2>&1 || { echo "no NVIDIA GPU visible"; exit 1; }
@@ -44,7 +44,7 @@ EOF
 launch() {  # $@ = extra lerobot-train args
   export LD_LIBRARY_PATH=/opt/conda/envs/env_isaacsim/lib:${LD_LIBRARY_PATH:-}
   export PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
-  setsid nohup ../.venv-models/bin/lerobot-train "$@" ${EXTRA:-} > "$LOG" 2>&1 < /dev/null &
+  setsid nohup ../../.venv-models/bin/lerobot-train "$@" ${EXTRA:-} > "$LOG" 2>&1 < /dev/null &
   echo $! > "$PIDF"
   echo "started (pid $(cat "$PIDF")), log: $LOG"
   echo "watch: ./train_headless.sh status"

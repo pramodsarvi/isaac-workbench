@@ -1,9 +1,9 @@
-"""SmolVLA policy server (runs in ../.venv-models; Isaac Sim talks to it over localhost HTTP).
+"""SmolVLA policy server (runs in ../../.venv-models; Isaac Sim talks to it over localhost HTTP).
 
   POST /reset                                  -> clears the policy's action-chunk queue (call at episode start)
   POST /act {"scene": b64 PNG, "wrist": b64 PNG, "state": [4 floats], "task": "..."}  -> {"action": [4 floats]}
 
-  ../.venv-models/bin/python src/roarm/vla_server.py --checkpoint outputs/smolvla_roarm/checkpoints/last/pretrained_model
+  ../../.venv-models/bin/python src/roarm/vla_server.py --checkpoint outputs/smolvla_roarm/checkpoints/last/pretrained_model
 """
 import argparse
 import base64

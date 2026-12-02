@@ -2,7 +2,7 @@
     python scripts/record_demo.py --out /tmp/duck_frames [--trick show] [--fps 25]"""
 import argparse, os, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path[:0] = [os.path.join(ROOT, "src"), os.path.join(os.path.dirname(ROOT), "tools")]
+sys.path[:0] = [os.path.join(ROOT, "src"), os.path.join(os.path.dirname(os.path.dirname(ROOT)), "tools")]
 p = argparse.ArgumentParser()
 p.add_argument("--usd", default=os.path.join(ROOT, "assets/usd/micro_duck/robot/robot.usda"))
 p.add_argument("--out", required=True); p.add_argument("--trick", default="show"); p.add_argument("--fps", type=int, default=25)

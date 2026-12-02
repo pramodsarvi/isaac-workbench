@@ -9,11 +9,11 @@ if [ -z "${CKPT:-}" ]; then
 fi
 echo "policy: $CKPT"
 if ! curl -s -o /dev/null -X POST http://127.0.0.1:8766/reset; then
-  LD_LIBRARY_PATH=/opt/conda/envs/env_isaacsim/lib ../.venv-models/bin/python src/roarm/vla_server.py --checkpoint "$CKPT" > logs/vla_server.log 2>&1 &
+  LD_LIBRARY_PATH=/opt/conda/envs/env_isaacsim/lib ../../.venv-models/bin/python src/roarm/vla_server.py --checkpoint "$CKPT" > logs/vla_server.log 2>&1 &
   echo "starting SmolVLA server (log: logs/vla_server.log)..."
   until curl -s -o /dev/null -X POST http://127.0.0.1:8766/reset; do sleep 2; done
 fi
-source ../env.sh
+source ../../env.sh
 if [[ " $* " != *" --headless "* ]] && command -v vglrun >/dev/null && [ -e /dev/dri/renderD128 ]; then
   exec vglrun -d egl0 python scripts/run_vla.py "$@"
 fi

@@ -2,7 +2,7 @@
     python scripts/record_demo.py --out /tmp/navbot_frames [--seconds 10] [--fps 25]"""
 import argparse, os, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path[:0] = [os.path.join(ROOT, "src"), os.path.join(os.path.dirname(ROOT), "tools")]
+sys.path[:0] = [os.path.join(ROOT, "src"), os.path.join(os.path.dirname(os.path.dirname(ROOT)), "tools")]
 p = argparse.ArgumentParser()
 p.add_argument("--usd", default=os.path.join(ROOT, "assets/usd/navbot_en01/navbot_en01/navbot_en01.usda"))
 p.add_argument("--out", required=True); p.add_argument("--seconds", type=float, default=10.0); p.add_argument("--fps", type=int, default=25)

@@ -8,6 +8,7 @@ from isaaclab.assets import Articulation, ArticulationCfg
 from isaaclab.envs import DirectRLEnv, DirectRLEnvCfg
 from isaaclab.scene import InteractiveSceneCfg
 from isaaclab.sim import SimulationCfg
+from isaaclab.sensors import ContactSensor, ContactSensorCfg
 from isaaclab.utils import configclass
 
 from micro_duck.tricks import STAND
@@ -30,7 +31,7 @@ class DuckWalkCfg(DirectRLEnvCfg):
     robot: ArticulationCfg = ArticulationCfg(
         prim_path="/World/envs/env_.*/Robot",
         spawn=sim_utils.UsdFileCfg(
-            usd_path=USD,
+            usd_path=USD, activate_contact_sensors=True,
             rigid_props=sim_utils.RigidBodyPropertiesCfg(disable_gravity=False, max_depenetration_velocity=1.0),
             articulation_props=sim_utils.ArticulationRootPropertiesCfg(
                 enabled_self_collisions=False, solver_position_iteration_count=8, solver_velocity_iteration_count=1)),
@@ -44,6 +45,14 @@ class DuckWalkCfg(DirectRLEnvCfg):
     # reward weights
     w_lin, w_yaw, w_upright, w_height = 2.0, 1.0, 0.5, 0.5
     w_vz, w_rate, w_torque, w_pose = -1.0, -0.02, -1e-3, -0.3
+    # gait: reward foot air time on touchdown (stops the "stand still and collect upright/height reward" optimum)
+    contact: ContactSensorCfg | None = ContactSensorCfg(
+        prim_path="/World/envs/env_.*/Robot/.*_foot", history_length=3, track_air_time=True)
+    w_air, air_target = 1.0, 0.15
+
+    def disable_contacts(self):
+        """Fallback when the foot sensor cannot be created (prim path / API mismatch): train without the gait term."""
+        self.contact = None; self.w_air = 0.0; self.robot.spawn.activate_contact_sensors = False
 
 
 class DuckWalkEnv(DirectRLEnv):
@@ -68,6 +77,9 @@ class DuckWalkEnv(DirectRLEnv):
             static_friction=1.0, dynamic_friction=1.0)).func("/World/ground", sim_utils.GroundPlaneCfg())
         self.scene.clone_environments(copy_from_source=False)
         self.scene.articulations["robot"] = self.robot
+        self.contact = None
+        if self.cfg.contact is not None:
+            self.contact = ContactSensor(self.cfg.contact); self.scene.sensors["contact"] = self.contact
         sim_utils.DomeLightCfg(intensity=2000.0).func("/World/Light", sim_utils.DomeLightCfg(intensity=2000.0))
 
     def _pre_physics_step(self, actions):
@@ -98,6 +110,10 @@ class DuckWalkEnv(DirectRLEnv):
              + c.w_rate * (self.actions - self.last_actions).pow(2).sum(-1)
              + c.w_torque * d.applied_torque[:, self.leg_idx].pow(2).sum(-1)
              + c.w_pose * (d.joint_pos[:, self.leg_idx] - self.default_leg)[:, [0, 1, 5, 6]].pow(2).sum(-1))
+        if self.contact is not None and c.w_air:
+            first = self.contact.compute_first_contact(self.step_dt)
+            air = ((self.contact.data.last_air_time - c.air_target) * first).sum(-1)
+            r = r + c.w_air * air * (self.cmd.norm(dim=-1) > 0.05)      # only when asked to move
         return r
 
     def _get_dones(self):

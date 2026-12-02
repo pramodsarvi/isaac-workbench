@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Adds Isaac Lab on top of the workbench's pip Isaac Sim (run once on the GPU box, after ../setup.sh).
+# Adds Isaac Lab on top of the workbench's pip Isaac Sim (run once on the GPU box, after ../../setup.sh).
 set -e
 source "$(dirname "$0")/../env.sh"
 LAB="${ISAAC_LAB_DIR:-$HOME/IsaacLab}"

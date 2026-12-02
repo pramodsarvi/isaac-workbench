@@ -1,7 +1,7 @@
-"""Convert data/raw/*/ep_*.npz demonstrations into a LeRobot dataset (run with ../.venv-models/bin/python).
+"""Convert data/raw/*/ep_*.npz demonstrations into a LeRobot dataset (run with ../../.venv-models/bin/python).
 
 Camera keys follow lerobot/smolvla_base: camera1 = fixed scene camera, camera2 = wrist camera (camera3 unused).
-  ../.venv-models/bin/python tools/to_lerobot.py --raw data/raw --out data/lerobot/roarm_pick
+  ../../.venv-models/bin/python tools/to_lerobot.py --raw data/raw --out data/lerobot/roarm_pick
 """
 import argparse
 import glob

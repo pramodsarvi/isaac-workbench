@@ -2,6 +2,10 @@
 
 State on 2026-12-02. Read `HISTORY.md` (decisions, timeline) and `README.md` too.
 
+## UPDATE 2026-12-02: training is one command (read ../TRAINING_PLAN.md)
+`cd nvidia_isaac_ros && common/run_training.sh duck --quick`, then without `--quick`. Not yet run on a GPU: expect to fix Isaac Lab
+API calls in `src/*/lab_env.py` at the preflight step. Paths moved: the workbench root is now `../../` from this project.
+
 ## Where it stands
 | Stage | Status | Evidence |
 |---|---|---|
@@ -13,10 +17,10 @@ State on 2026-12-02. Read `HISTORY.md` (decisions, timeline) and `README.md` too
 
 ## Run it (A100 box, env `env_isaacsim`)
 ```bash
-source ../env.sh
+source ../../env.sh
 python scripts/import_urdf.py                              # always regenerates the USD at the same path
 python scripts/run_tricks.py --headless --trick show       # prints base_z every second; omit --headless for the VNC GUI (DISPLAY=:1)
-python scripts/record_demo.py --out /tmp/frames && ../.venv-models/bin/python ../tools/encode_mp4.py /tmp/frames out.mp4
+python scripts/record_demo.py --out /tmp/frames && ../../.venv-models/bin/python ../../tools/encode_mp4.py /tmp/frames out.mp4
 ```
 Do NOT use `setup_gpu.sh` on this machine: it builds its own venv and re-installs Isaac Sim. The workbench env already has it.
 

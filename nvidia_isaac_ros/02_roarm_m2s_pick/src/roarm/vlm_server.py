@@ -6,7 +6,7 @@
         "raw": "<model text>", "ms": 1234}
   Boxes are in pixels of the image that was sent.
 
-  ../.venv-models/bin/python src/roarm/vlm_server.py            (runs in the models venv, not in Isaac Sim)
+  ../../.venv-models/bin/python src/roarm/vlm_server.py            (runs in the models venv, not in Isaac Sim)
 """
 import argparse
 import base64

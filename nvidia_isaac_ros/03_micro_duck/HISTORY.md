@@ -22,3 +22,5 @@ without a fall (base height 0.124-0.164 m). Not yet run: Isaac Lab walking train
 
 ## Known limits and open questions
 - Walking training, ROS 2 runner and PhysX gain retuning (the MuJoCo-derived gains held up in the show) are unrun/unchecked.
+
+- **2026-12-02 Training pipeline finalised (unrun, authored on a Mac without GPU).** Project moved to `nvidia_isaac_ros/`; PPO + loop shared in `nvidia_isaac_ros/common/locorl`; one launcher `common/run_training.sh` (checks, assets, preflight, quick run, resumable full run, eval/export) with failure handling listed in `nvidia_isaac_ros/TRAINING_PLAN.md`. Order chosen by the user: duck first, then navbot.

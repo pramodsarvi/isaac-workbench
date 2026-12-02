@@ -1,4 +1,4 @@
-# Isaac Sim 6.1.0 (pip) in conda env env_isaacsim (Python 3.12), see ../env.sh, plus:
+# Isaac Sim 6.1.0 (pip) in conda env env_isaacsim (Python 3.12), see ../../env.sh, plus:
 numpy
 torch              # CUDA build (already in env_isaacsim)
 # only for scripts/build_model.py (CPU, can run on any machine):

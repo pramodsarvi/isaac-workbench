@@ -16,11 +16,11 @@ verified by pixel colour. Not supported: relative placement ("left of"), objects
 
 **Resume training (fresh run):**
 ```bash
-../setup.sh --models          # also applies the LeRobot decoder-thread patch (without it the loader stalls on a 252-core host)
+../../setup.sh --models          # also applies the LeRobot decoder-thread patch (without it the loader stalls on a 252-core host)
 # data (git-ignored; regenerate if missing): 278 episodes
 python scripts/collect_demos.py --episodes 150 --seed 100 --out data/raw/run0     # stagger starts; ~8 s/episode
 python scripts/collect_demos.py --episodes 128 --seed 101 --out data/raw/run1
-LD_LIBRARY_PATH=$CONDA_PREFIX/lib ../.venv-models/bin/python tools/to_lerobot.py --raw data/raw --out data/lerobot/roarm_pick   # ~25 min
+LD_LIBRARY_PATH=$CONDA_PREFIX/lib ../../.venv-models/bin/python tools/to_lerobot.py --raw data/raw --out data/lerobot/roarm_pick   # ~25 min
 ./train_headless.sh start     # preflight + background run; status / resume / stop; ~5-9 s/step on the shared GPU (~6-8 h for 4000 steps)
 tools/export_policy.sh last   # copy a checkpoint to policies/<run>-<step>/ and point policies/active at it
 ./run_vla.sh --headless --episodes 20 --record     # closed-loop eval; uses policies/active (CKPT=<dir> overrides)
@@ -75,7 +75,7 @@ PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True nohup ./train_vla.sh --batch_si
 # 2. evaluate on unseen layouts (seed 1000+; training used seeds 100-102)
 ./run_vla.sh --headless --episodes 20 --record        # starts the SmolVLA server on :8766 automatically
 #    CKPT=outputs/smolvla_roarm/checkpoints/003000/pretrained_model ./run_vla.sh ...   for intermediate checkpoints
-# 3. update README stages with the success rate and push: ../tools/push_stage.sh . "roarm_m2s_pick: stage 4 ..."
+# 3. update README stages with the success rate and push: ../../tools/push_stage.sh . "roarm_m2s_pick: stage 4 ..."
 ```
 If the success rate is low, try in this order:
 1. More training steps, then evaluate several checkpoints.
@@ -86,8 +86,8 @@ If the success rate is low, try in this order:
 ## 4. Environments
 | What | Where | Notes |
 |---|---|---|
-| Isaac Sim 6.1.0 (pip) + torch 2.11 cu128 | conda `env_isaacsim` (`source ../env.sh`) | runs every `scripts/*.py`. Do not pip-install into it. |
-| Model env: LeRobot 0.7.0, transformers 5.22.2, SmolVLA, Qwen2.5-VL | `../.venv-models` (`../setup.sh --models`, `../requirements-models.txt`) | venv with `--system-site-packages` on the conda env (reuses CUDA torch). Has its own **cu128 torchvision 0.26.0 / torchaudio 2.11.0**: the conda env's are broken builds (`operator torchvision::nms does not exist`). Needs `LD_LIBRARY_PATH=/opt/conda/envs/env_isaacsim/lib` (sqlite/ICU need conda libstdc++); `train_vla.sh` / `run_v*.sh` set it. |
+| Isaac Sim 6.1.0 (pip) + torch 2.11 cu128 | conda `env_isaacsim` (`source ../../env.sh`) | runs every `scripts/*.py`. Do not pip-install into it. |
+| Model env: LeRobot 0.7.0, transformers 5.22.2, SmolVLA, Qwen2.5-VL | `../../.venv-models` (`../../setup.sh --models`, `../../requirements-models.txt`) | venv with `--system-site-packages` on the conda env (reuses CUDA torch). Has its own **cu128 torchvision 0.26.0 / torchaudio 2.11.0**: the conda env's are broken builds (`operator torchvision::nms does not exist`). Needs `LD_LIBRARY_PATH=/opt/conda/envs/env_isaacsim/lib` (sqlite/ICU need conda libstdc++); `train_vla.sh` / `run_v*.sh` set it. |
 | Isaac Sim 6.2.0 standalone | `/root/isaacsim` (archive in `/root/Downloads`) | installed and warmed up; **unused** by this project |
 | HF models | `~/.cache/huggingface` | `lerobot/smolvla_base`, `HuggingFaceTB/SmolVLM2-500M-Video-Instruct`, `Qwen/Qwen2.5-VL-3B-Instruct` (~7.5 GB). Cache also holds other users' models (~50 GB). |
 | Disk | `/` had ~23 GB free | watch it before big downloads |
@@ -96,7 +96,7 @@ If the success rate is low, try in this order:
 | Path | Size | How to regenerate |
 |---|---|---|
 | `data/raw/run{0,1}/ep_*.npz` | 493 MB | `python scripts/collect_demos.py --episodes 200 --seed 101 --out data/raw/run1` (and seed 100 -> run0, 150 eps), ~8 s/episode |
-| `data/lerobot/roarm_pick` | 217 MB | `../.venv-models/bin/python tools/to_lerobot.py --raw data/raw --out data/lerobot/roarm_pick` (~15 min, set `LD_LIBRARY_PATH` as above) |
+| `data/lerobot/roarm_pick` | 217 MB | `../../.venv-models/bin/python tools/to_lerobot.py --raw data/raw --out data/lerobot/roarm_pick` (~15 min, set `LD_LIBRARY_PATH` as above) |
 | `outputs/` | — | training output (empty: the run was stopped before its first checkpoint) |
 
 ## 6. Code map (all under `src/roarm/` unless noted)

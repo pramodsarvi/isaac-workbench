@@ -2,6 +2,10 @@
 
 State on 2026-12-02. Read `HISTORY.md` (decisions, timeline) and `README.md` too.
 
+## UPDATE 2026-12-02: training is one command (read ../TRAINING_PLAN.md)
+`cd nvidia_isaac_ros && common/run_training.sh navbot --quick`, then without `--quick`. Not yet run on a GPU: expect to fix Isaac Lab
+API calls in `src/*/lab_env.py` at the preflight step. Paths moved: the workbench root is now `../../` from this project.
+
 ## Where it stands
 | Stage | Status | Evidence |
 |---|---|---|
@@ -15,14 +19,14 @@ State on 2026-12-02. Read `HISTORY.md` (decisions, timeline) and `README.md` too
 
 ## Run it (this machine, A100, env `env_isaacsim`)
 ```bash
-source ../env.sh
+source ../../env.sh
 # one-time: model assets are git-ignored (upstream CAD is unlicensed). cadquery-ocp lives in a separate venv, NOT in env_isaacsim:
-python -m venv --system-site-packages ../.venv-cad && ../.venv-cad/bin/pip install cadquery-ocp
-../.venv-cad/bin/python scripts/build_model.py          # clones upstream to ~/.cache/navbot_en01_src, writes assets/model/
+python -m venv --system-site-packages ../../.venv-cad && ../../.venv-cad/bin/pip install cadquery-ocp
+../../.venv-cad/bin/python scripts/build_model.py          # clones upstream to ~/.cache/navbot_en01_src, writes assets/model/
 python scripts/check_model.py && python scripts/import_urdf.py      # -> assets/usd/navbot_en01/navbot_en01/navbot_en01.usda
 ./run.sh --headless                                     # leg sweep, prints hip/knee vs expected (1200 steps)
 DISPLAY=:1 ./run.sh                                     # GUI on the VNC desktop (:1, web port 6901); no VirtualGL here
-python scripts/record_demo.py --out /tmp/frames && ../.venv-models/bin/python ../tools/encode_mp4.py /tmp/frames out.mp4
+python scripts/record_demo.py --out /tmp/frames && ../../.venv-models/bin/python ../../tools/encode_mp4.py /tmp/frames out.mp4
 ```
 
 ## Experimental: classical balance controller (`scripts/drive_pd.py`)
