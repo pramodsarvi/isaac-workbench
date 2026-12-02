@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Isaac Sim demos: micro_duck and navbot_en01</title>
+<style>
+ :root{--bg:#fbfaf7;--fg:#1f2328;--mut:#5d6570;--line:#e3e0d8;--card:#fff}
+ @media (prefers-color-scheme:dark){:root{--bg:#16181b;--fg:#e8e6e1;--mut:#a2a8b0;--line:#2c3035;--card:#1d2024}}
+ body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,sans-serif}
+ main{max-width:760px;margin:0 auto;padding:28px 18px 70px} h1{font-size:26px;margin:0 0 4px} h2{font-size:20px;margin:34px 0 6px}
+ .sub{color:var(--mut);margin:0 0 18px} video{width:100%;border-radius:10px;border:1px solid var(--line);background:#000}
+ .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin:10px 0}
+ code{background:var(--card);border:1px solid var(--line);border-radius:5px;padding:1px 5px;font-size:13.5px} li{margin:4px 0}
+</style></head><body><main>
+<h1>Two robots running in Isaac Sim</h1>
+<p class="sub">Recorded headless on the A100 machine, 2 Dec 2026. Real PhysX simulation, not an animation.</p>
+
+<h2>micro_duck: the 35 s trick show</h2>
+<video controls loop muted playsinline preload="metadata" src="demo_show.mp4"></video>
+<div class="card"><b>What you're seeing:</b> the Open Duck Mini v2 (16 joints) runs seven scripted tricks in sequence (head nod, head shake, head tilt, antenna wave, curious look, squat, happy wiggle) while keeping its balance. The joint targets are position commands to simulated servos with a 3.5 N·m torque cap.
+<br><b>Result:</b> it never fell; base height stayed between 0.124 and 0.164 m.
+<br><b>Not shown:</b> walking. That needs Isaac Lab training, which has not been run.</div>
+
+<h2>navbot_en01: the four-bar leg sweep</h2>
+<video controls loop muted playsinline preload="metadata" src="demo_leg_sweep.mp4"></video>
+<div class="card"><b>What you're seeing:</b> NavBot-EN01's two legs, each a real four-bar linkage driven by one hip servo, swept through the whole allowed range. The body is held in the air so the linkage is visible. Only the hip is driven; the knee and the rod follow because the loop is closed in the simulation.
+<br><b>Result:</b> the simulated knee angle stays within about 1° of the kinematic prediction across the sweep.
+<br><b>Caveats:</b> some small dark parts (probably loose fasteners from the CAD) hover near the back of the body in the render; I haven't checked them. This is a leg motion test, not balancing or driving; that needs Isaac Lab training, which has not been run.</div>
+
+<h2>Reproduce</h2>
+<ul>
+<li><code>micro_duck/scripts/record_demo.py --out DIR</code> and <code>navbot_en01/scripts/record_demo.py --out DIR</code> write PNG frames headless.</li>
+<li><code>tools/encode_mp4.py DIR out.mp4</code> (models venv) makes the H.264 video. This page and the videos are in the repo under <code>docs/demos/</code>.</li>
+</ul>
+</main></body></html>
