@@ -10,6 +10,7 @@
   ./run_vlm.sh -i "put the green cube on top of the red cube"
 """
 import argparse
+import re
 import base64
 import io
 import json
@@ -94,6 +95,41 @@ def locate(box, depth, q):
     return {"xy": c, "top": float(top_z), "yaw": perception.square_yaw(near[:, :2] if len(near) >= 20 else face[:, :2])}
 
 
+COLOURS = ("red", "green", "blue")
+TABLE_WORDS = re.compile(r"outside|out of|off (of )?the tray|on the table|onto the table|away from the tray|not in the tray")
+
+
+def wants_table(instruction):
+    return bool(TABLE_WORDS.search(instruction.lower()))
+
+
+def colour_ok(instruction, label):
+    """Reject a box whose label has a different colour than the one named in the instruction (the VLM tends to box
+    another cube when the requested one is hidden or already in the tray)."""
+    want = [c for c in COLOURS if c in instruction.lower().split("tray")[0].split(" in ")[0].split(" on ")[0]]
+    return not want or any(c in label.lower() for c in want)
+
+
+def free_table_spot(sim, avoid_xy=()):
+    """Reachable table point away from the tray, from the other cubes and from `avoid_xy`; scored by clearance."""
+    others = [sim.cube_pose(n)[0][:2] for n in sim.cubes] + [np.asarray(a) for a in avoid_xy]
+    best = None
+    for r in (0.17, 0.20, 0.23):
+        for a in np.arange(-1.2, 1.21, 0.15):
+            xy = np.array([r * np.cos(a), r * np.sin(a)])
+            if np.all(np.abs(xy - scene.TRAY_CENTER) < scene.TRAY_SIZE / 2 + 0.05):
+                continue
+            clear = min(np.linalg.norm(xy - o) for o in others)
+            if clear < 0.06:
+                continue
+            _, err = K.ik_grasp(np.array([*xy, scene.CUBE / 2 + 0.012]), gripper=K.GRIPPER_CLOSED)
+            if err > 0.004:
+                continue
+            if best is None or clear > best[0]:
+                best = (clear, xy)
+    return None if best is None else best[1]
+
+
 def look_and_ground(sim, instruction, tag):
     """Survey from each view until the VLM finds the object to pick."""
     for i, yaw in enumerate(VIEWS):
@@ -106,6 +142,9 @@ def look_and_ground(sim, instruction, tag):
         g = ground(rgb, instruction)
         say(f"[vlm]    view {i}: {g['ms'] / 1000:.1f}s  {g['raw'].strip()}")
         pick = g.get("pick")
+        if pick and not colour_ok(instruction, pick.get("label", "")):
+            say(f"[vlm]    view {i}: rejected '{pick['label']}' (instruction asks for a different colour)")
+            pick = None
         if args.record:
             img = Image.fromarray(rgb)
             dr = ImageDraw.Draw(img)
@@ -194,7 +233,14 @@ def do_task(k, instruction):
         say("[task]   VLM did not find the object to pick in any view")
         return
     obj = refine(sim, obj, pick["label"])
-    if tgt is not None and "tray" not in place.get("label", "").lower():
+    if wants_table(instruction):
+        spot = free_table_spot(sim, avoid_xy=[obj["xy"]])
+        if spot is None:
+            say("[task]   no free reachable table spot found")
+            return
+        place_xyz = np.array([spot[0], spot[1], scene.CUBE / 2 + 0.012])
+        where = f"on the table at {place_xyz.round(3)} (outside the tray)"
+    elif tgt is not None and "tray" not in place.get("label", "").lower():
         tgt = refine(sim, tgt, place["label"])
         # release just above the target's top surface (stacking)
         place_xyz = np.array([tgt["xy"][0], tgt["xy"][1], tgt["top"] + scene.CUBE / 2 + 0.012])
