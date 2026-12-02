@@ -1,17 +1,47 @@
 # HANDOFF: navbot_en01
 
-**Status (2026-12-02):** stage 1 done; **stage 2 done on the GPU box**: import OK, loop closed, leg sweep matches kinematics in PhysX (see HISTORY.md). Isaac Lab not installed yet; training unrun.
+State on 2026-12-02. Read `HISTORY.md` (decisions, timeline) and `README.md` too.
 
-**Verified:** four-bar loop closes at the CAD pose (1e-14 mm) and across the hip range through the generated URDF
-(`scripts/check_model.py`); `tables.py` interpolation matches `kinematics.fk`; all Python compiles; PPO core was smoke-tested in micro_duck.
+## Where it stands
+| Stage | Status | Evidence |
+|---|---|---|
+| 1. CAD -> URDF, four-bar kinematics (CPU) | done | `scripts/check_model.py`: loop closes to 0.002 um over the hip range |
+| 2. URDF -> USD in Isaac Sim with the loop joint | **done, verified** | `scripts/import_urdf.py`: 9 bodies, 8 joints, both loop attachments 0.0000 mm |
+| 2b. Leg sweep in PhysX | **done, verified** | `./run.sh --headless`: simulated knee within ~1 deg of `kinematics.fk` over the whole hip range |
+| 2c. Demo video | done | `scripts/record_demo.py` (+ `tools/encode_mp4.py`); `docs/demos/demo_leg_sweep.mp4` at the repo root |
+| 3. Balance / drive | **not working yet** | `scripts/drive_pd.py` (classical controller, experimental, see below) |
+| 4. RL policy (Isaac Lab) | **not started**: Isaac Lab not installed on this machine | `./setup_lab.sh`, then `./train.sh`; `lab_env.py` API calls were written from memory and will need fixes |
+| 5. ROS 2 runner (`run_policy.py`) | unrun | needs a trained policy |
 
-**First things to do on the GPU:** `python scripts/build_model.py && python scripts/check_model.py && python scripts/import_urdf.py`.
-1. (done 2026-12-02) In import_urdf.py output check body/joint names and that each `loop_*` line says OK. If it says WRONG, the importer
-   re-framed the links: compute the loop attachment from world poses instead of URDF-local points.
-2. (done 2026-12-02, matches within ~1 deg) `./run.sh`: printed knee angle should match "expected". If the knee drifts or the robot explodes, check the loop joint
-   (axis, `excludeFromArticulation`) and solver iterations.
-3. Isaac Lab API calls in lab_env.py were written from memory (DirectRLEnv, ArticulationCfg, write_*_to_sim, data fields); fix as needed.
-4. If training will not balance: check wheel torque sign (forward = +torque, axis +y), reward weights, torque limit (0.1 N*m guess),
-   hip stiffness. Add push disturbances later (cfg.push_vel unused so far).
+## Run it (this machine, A100, env `env_isaacsim`)
+```bash
+source ../env.sh
+# one-time: model assets are git-ignored (upstream CAD is unlicensed). cadquery-ocp lives in a separate venv, NOT in env_isaacsim:
+python -m venv --system-site-packages ../.venv-cad && ../.venv-cad/bin/pip install cadquery-ocp
+../.venv-cad/bin/python scripts/build_model.py          # clones upstream to ~/.cache/navbot_en01_src, writes assets/model/
+python scripts/check_model.py && python scripts/import_urdf.py      # -> assets/usd/navbot_en01/navbot_en01/navbot_en01.usda
+./run.sh --headless                                     # leg sweep, prints hip/knee vs expected (1200 steps)
+DISPLAY=:1 ./run.sh                                     # GUI on the VNC desktop (:1, web port 6901); no VirtualGL here
+python scripts/record_demo.py --out /tmp/frames && ../.venv-models/bin/python ../tools/encode_mp4.py /tmp/frames out.mp4
+```
 
-**Gotchas:** `tools/new_project.sh` uses GNU sed (fails on macOS); upstream CAD is unlicensed so assets/model and assets/usd are git-ignored.
+## Experimental: classical balance controller (`scripts/drive_pd.py`)
+Wheel torque = Kp*pitch + Kd*pitch_rate + Kv*(v - v_cmd) on both wheels, yaw by differential torque; legs held at 0.065 m.
+`python scripts/drive_pd.py --tune --headless` grid-searched 45 gain sets (6 s trials). Findings:
+- **Kv must be positive** (+0.05..+0.15). With Kv <= 0 the robot lies tilted 30-47 deg and slides 8-10 m.
+- With Kv > 0 it holds about 6 deg mean lean and drifts 0.2-2.5 m in 6 s (best: Kp 0.06, Kd 0.025, Kv 0.15, drift 0.2 m).
+  **That is "not falling", not "standing still".** The tuner's fall threshold (51 deg) is too lenient: tighten to ~0.5 rad
+  and rank by mean |pitch| before drift. Not yet done: standing still, forward/turn commands, a video of it driving.
+- The tuner result file (`logs/pd_gains.json`) and log are git-ignored (navbot `logs/*`); re-run `--tune` to regenerate.
+
+## Next steps, in order
+1. Tighten the fall check in `drive_pd.py`, tune to stand in place (< 3 deg lean, < 5 cm drift), then add `--cmd` driving and record it.
+2. Or go to RL: `./setup_lab.sh` (checkout the Isaac Lab branch that matches Isaac Sim 6.1), `./train.sh`, fix `lab_env.py` (DirectRLEnv, ArticulationCfg, `write_*_to_sim`, data fields). If balance fails: wheel torque sign (forward = +torque, axis +y), reward weights, torque limit (0.1 N*m is a guess), hip stiffness; `cfg.push_vel` (push disturbances) is unused.
+3. Check the small dark parts that hover near the back of the body in the render (probably loose fasteners from the CAD; unverified).
+
+## Gotchas (do not re-learn)
+- Isaac Sim 6.1's URDF importer leaves the USD `Physics` variant unselected (no rigid bodies on the stage) and never overwrites its output. `import_urdf.py` now selects `physx` and clears `assets/usd/navbot_en01/` first. Output path is `.../navbot_en01/navbot_en01/navbot_en01.usda`.
+- numpy >= 2.5 rejects `np.cross` on 2-D vectors; `kinematics.py` uses `_cross2()`.
+- `run_sim.py --headless` used to loop forever; it now defaults to 1200 steps.
+- `tools/new_project.sh` uses GNU sed (fails on macOS).
+- Do not `pkill -f` with broad patterns (matches your own shell / other users' jobs); kill by pid.

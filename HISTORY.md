@@ -22,6 +22,7 @@ gotchas live in each project's `HANDOFF.md`.
 - **2026-12-02 This machine:** A100 80 GB, 252 cores, fresh disk. Host-wide defaults sized for few cores break things (e.g. one video-decoder thread per core stalled training; see `roarm_m2s_pick/HISTORY.md`).
 
 ## Timeline
+- **2026-12-02** Session wrap-up at the user's request: all session GPU processes stopped, training deferred, `HANDOFF.md` written/refreshed in every project (and the template), everything pushed.
 - **2026-12-02** micro_duck and navbot_en01 imported into Isaac Sim at the user's request. Same root cause in both (and roarm): the 6.1 URDF importer leaves the `Physics` variant unselected, so no physics until it is set to `physx`; it also never overwrites, so output paths drift. Fixed in both importer scripts.
 - **2026-12-02** Fresh machine; environments rebuilt from the repo. Worked on `navbot_en01` first, then switched to `roarm_m2s_pick` at the user's request.
 - **2026-12-02** Per-project `HISTORY.md` files introduced (this file became the index); `templates/project/HISTORY.md` added so new projects get one.

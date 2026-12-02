@@ -11,6 +11,7 @@ installed here (`./setup_lab.sh`), so `lab_env.py` and training are unrun; `run_
 Next: `./setup_lab.sh`, then `./train.sh`, fixing Isaac Lab API calls in `lab_env.py` (written from memory), see HANDOFF.md.
 
 ## Decisions
+- **2026-12-02 Try a classical PD balance controller before RL** because Isaac Lab is not installed. Training postponed by the user, so this stays experimental.
 - **2026-12-02 Select the `Physics` variant = physx in every importer script, and clear the previous generated USD before importing.** The Isaac Sim 6.1 URDF importer leaves it unselected (no physics) and never overwrites (writes `_1`, `_2` dirs), which moved the output path.
 - **2026-12-02 `run_sim.py --headless` defaults to 1200 steps** (it looped forever and hung a shell).
 - **2026-12-02 Parked in favour of `roarm_m2s_pick`.** The user wanted the arm project working end to end with a trained VLA; navbot had been started first because its handoff said "first things to do on the GPU".
@@ -19,6 +20,7 @@ Next: `./setup_lab.sh`, then `./train.sh`, fixing Isaac Lab API calls in `lab_en
 - **Earlier (Mac, no GPU):** model rebuilt from upstream CAD (unlicensed, so `assets/model` and `assets/usd` are git-ignored); four-bar linkage modelled from CAD pivots; PPO core smoke-tested in micro_duck.
 
 ## Timeline
+- **2026-12-02** Classical balance controller `scripts/drive_pd.py` written and its 45-set gain search run: positive speed feedback (Kv +0.05..+0.15) holds ~6 deg lean with 0.2-2.5 m drift in 6 s; Kv <= 0 lies tilted and slides. Not yet standing still or driving; Isaac Lab training postponed by the user.
 - **2026-12-02** Import fixed and verified: `import_urdf.py` now selects the `Physics` variant (PhysX) and clears its previous output; 9 bodies, 8 joints, loops OK. Output path is `assets/usd/navbot_en01/navbot_en01/navbot_en01.usda` (scripts updated). `./run.sh --headless` sweep: knee within ~1 deg of `kinematics.fk` (e.g. hip -39.2 -> knee 84.1, expected 83.5).
 - **2026-12-02** `build_model.py` ran on the A100 box: 74 parts, 0.350 kg, hip limits -41.2..10 deg. `check_model.py`: loop-closure error 0.002 um over the hip range.
 - **2026-12-02** First `import_urdf.py` run failed: the importer leaves the USD `Physics` variant unselected, so no rigid bodies were visible (same cause as in roarm and micro_duck).
