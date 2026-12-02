@@ -3,7 +3,11 @@
 #   ./run_vla.sh [--headless] [--episodes N] [--task "..."]     CKPT=path/to/pretrained_model to override
 set -e
 cd "$(dirname "$0")"
-CKPT="${CKPT:-outputs/smolvla_roarm/checkpoints/last/pretrained_model}"
+# default: the exported policy (tools/export_policy.sh), else the newest training checkpoint
+if [ -z "${CKPT:-}" ]; then
+  if [ -d policies/active ]; then CKPT=policies/active; else CKPT=outputs/smolvla_roarm/checkpoints/last/pretrained_model; fi
+fi
+echo "policy: $CKPT"
 if ! curl -s -o /dev/null -X POST http://127.0.0.1:8766/reset; then
   LD_LIBRARY_PATH=/opt/conda/envs/env_isaacsim/lib ../.venv-models/bin/python src/roarm/vla_server.py --checkpoint "$CKPT" > logs/vla_server.log 2>&1 &
   echo "starting SmolVLA server (log: logs/vla_server.log)..."

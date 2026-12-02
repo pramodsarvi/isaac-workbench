@@ -117,3 +117,16 @@ tools/check_camera.py      camera model vs simulated camera pose
 - Waveshare's URDF has `effort="0" velocity="0"` limits: the drives would have no force.
 - Mask edge pixels take their depth from whatever is beside the cube (often the arm): erode masks and reject
   impossible heights before taking the top face.
+
+## Headless training and plugging in a trained model
+```bash
+./train_headless.sh start      # preflight (GPU free memory -> batch size, dataset, decoder patch), trains in the background
+./train_headless.sh status     # progress, speed, loss, checkpoints
+./train_headless.sh resume     # continue from the newest checkpoint (keeps the original run's settings)
+./train_headless.sh stop       # stops only this run's process group
+tools/export_policy.sh last    # copy a checkpoint to policies/<run>-<step>/ and point policies/active at it
+./run_vla.sh --headless --episodes 20 --record     # uses policies/active (or CKPT=<dir> to override)
+```
+Knobs: `STEPS SAVE_FREQ WORKERS BATCH NAME EXTRA`. Weights (`outputs/`, `policies/*/`) are git-ignored; a checkpoint is
+about 0.9 GB, so share it through the Hugging Face Hub, not git. Verified: start, resume after a stop, export, and loading
+the exported policy in `vla_server.py`. Not yet verified: a closed-loop success rate (no real checkpoint existed at the time).
