@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RoArm-M2-S: a robot arm you can talk to</title>
+<style>
+  :root { --bg:#fbfaf7; --fg:#1f2328; --mut:#5d6570; --line:#e3e0d8; --acc:#2f6f4f; --warn:#9a5b00; --card:#fff; --code:#f1efe9; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#16181b; --fg:#e8e6e1; --mut:#a2a8b0; --line:#2c3035; --acc:#6cc79a; --warn:#e0a24a; --card:#1d2024; --code:#23272c; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.6 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  main { max-width: 820px; margin: 0 auto; padding: 32px 20px 80px; }
+  h1 { font-size: 30px; line-height:1.2; margin: 0 0 6px; }
+  h2 { font-size: 22px; margin: 44px 0 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+  h3 { font-size: 17px; margin: 24px 0 6px; }
+  p, li { max-width: 70ch; }
+  .sub { color: var(--mut); margin: 0 0 24px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; margin: 14px 0; }
+  .eli5 { border-left: 5px solid var(--acc); font-size: 18px; }
+  .eli5 p { margin: 10px 0; }
+  .status { border-left: 5px solid var(--warn); }
+  table { border-collapse: collapse; width: 100%; font-size: 14.5px; margin: 10px 0; }
+  th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  th { color: var(--mut); font-weight: 600; }
+  code, pre { font: 13.5px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--code); border-radius: 6px; }
+  code { padding: 1px 5px; }
+  pre { padding: 12px 14px; overflow-x: auto; }
+  .ok { color: var(--acc); font-weight: 600; } .no { color: var(--warn); font-weight: 600; }
+  svg { width: 100%; height: auto; display: block; margin: 12px 0; }
+  svg text { fill: var(--fg); font: 13px system-ui, sans-serif; }
+  svg .box { fill: var(--card); stroke: var(--line); stroke-width: 1.5; }
+  svg .hot { stroke: var(--acc); stroke-width: 2; }
+  svg .arrow { stroke: var(--mut); stroke-width: 1.5; fill: none; marker-end: url(#a); }
+</style>
+</head>
+<body>
+<main>
+
+<h1>RoArm-M2-S: a robot arm you can talk to</h1>
+<p class="sub">A simulated desk robot arm in NVIDIA Isaac Sim that sees through a camera, understands typed instructions, and moves cubes. Written 2 Dec 2026.</p>
+
+<h2 style="border-top:0;margin-top:20px">Explained like you're five</h2>
+<div class="card eli5">
+  <p>There is a little robot arm. It has one arm, one hand that pinches, and a camera on its wrist, like an eye.</p>
+  <p>It lives inside a computer game, so nothing can break. On its table sit three blocks: a red one, a green one and a blue one, and next to them a little box called the tray.</p>
+  <p>You type a sentence, like <b>"put the red block in the box."</b></p>
+  <p>The robot looks at the table with its eye. A <b>smart helper</b> reads your sentence, looks at the picture and points: <i>"the red block is right there!"</i> Then the robot works out how far away that spot is, reaches out, pinches the block, lifts it, and drops it where you said.</p>
+  <p>Sometimes the helper points at the wrong block, so we taught the robot to double-check: <i>"is the thing I'm about to grab really red?"</i> If not, it looks again from another side.</p>
+  <p>We are also teaching a <b>second, smaller brain</b> by showing it almost 300 examples of the robot doing the job right, like showing a kid the same trick again and again until they can do it alone. That practice is still going.</p>
+</div>
+
+<h2>Did we train a model?</h2>
+<div class="card status">
+  <p><b>Yes, one is training now, but it isn't finished and hasn't been tested yet.</b> Everything you saw working in the live demo uses a model we did <u>not</u> train.</p>
+  <table>
+    <tr><th>Piece</th><th>Model</th><th>Trained by us?</th><th>State</th></tr>
+    <tr><td>Reads the sentence, finds the object in the image (live demo)</td><td>Qwen2.5-VL-3B, open weights, runs locally</td><td class="no">No, used as is</td><td class="ok">Working</td></tr>
+    <tr><td>Grasp and move</td><td>Hand-written controller (inverse kinematics + scripted expert)</td><td>Not a learned model</td><td class="ok">Working</td></tr>
+    <tr><td>Learned end-to-end policy (camera + words → joint targets)</td><td>SmolVLA (450M), fine-tuned</td><td class="ok">Yes, in progress</td><td class="no">Step ~150 of 4000 when this was written; loss 1.46 → 0.28; no checkpoint saved yet (first at step 500); never evaluated in the simulator</td></tr>
+  </table>
+  <p>Training speed is about 6–9 s per step because the A100 is shared with other people's jobs, so the full 4000 steps would take roughly 8–9 hours. The first checkpoint (step 500) is the earliest point to run a closed-loop test.</p>
+</div>
+
+<h2>The pipeline</h2>
+<svg viewBox="0 0 800 170" role="img" aria-label="Pipeline from typed instruction to grasp">
+  <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#8a9099"/></marker></defs>
+  <rect class="box" x="8" y="50" width="120" height="64" rx="8"/><text x="68" y="78" text-anchor="middle">Typed</text><text x="68" y="96" text-anchor="middle">instruction</text>
+  <rect class="box" x="168" y="50" width="120" height="64" rx="8"/><text x="228" y="78" text-anchor="middle">Split into</text><text x="228" y="96" text-anchor="middle">single steps</text>
+  <rect class="box hot" x="328" y="50" width="120" height="64" rx="8"/><text x="388" y="78" text-anchor="middle">Qwen2.5-VL</text><text x="388" y="96" text-anchor="middle">boxes in image</text>
+  <rect class="box" x="488" y="50" width="130" height="64" rx="8"/><text x="553" y="78" text-anchor="middle">Colour check +</text><text x="553" y="96" text-anchor="middle">depth → 3D point</text>
+  <rect class="box" x="658" y="50" width="134" height="64" rx="8"/><text x="725" y="78" text-anchor="middle">IK + gripper</text><text x="725" y="96" text-anchor="middle">pick and place</text>
+  <path class="arrow" d="M128,82 H166"/><path class="arrow" d="M288,82 H326"/><path class="arrow" d="M448,82 H486"/><path class="arrow" d="M618,82 H656"/>
+  <path class="arrow" d="M553,116 C553,150 388,150 388,118" stroke-dasharray="4 4"/><text x="470" y="160" text-anchor="middle">wrong colour? look from another angle</text>
+</svg>
+
+<h2>What we built and how it went</h2>
+
+<h3>1. Picking the work and setting up</h3>
+<p>The repo had two project handoffs. <code>navbot_en01</code> (a wheel-legged biped) was the newest, and I started there: built its model from CAD, fixed a numpy 2.5 incompatibility (<code>np.cross</code> on 2-D vectors) in <code>kinematics.py</code>, and got the loop-closure check to pass. Its Isaac Sim URDF import then failed (the importer returned no bodies), and you redirected me to the arm project, so navbot is parked with that issue open.</p>
+<p>The machine was fresh: an A100 80 GB, an empty disk, the conda env <code>env_isaacsim</code> working, and none of the arm's data or model venv. I rebuilt the model venv with <code>./setup.sh --models</code> (LeRobot 0.7.0, transformers 5.22.2) and downloaded Qwen2.5-VL-3B, SmolVLA base and SmolVLM2. A smoke run of the existing scripted pipeline put 3 of 3 cubes in the tray.</p>
+
+<h3>2. Demonstration data for the learned policy</h3>
+<p>A scripted expert with privileged ground truth records pick-and-place episodes with random layouts and lighting. We collected <b>278 successful episodes, 31,145 frames</b> (150 + 128; I stopped the second collector early to save time), then converted them to LeRobot format (scene camera, wrist camera, 4 joint states, 4 joint targets, instruction text). Collection ran at about 8 s/episode and was limited by GPU rendering, not CPU: two collectors already used 100% GPU and about 60 GB.</p>
+
+<h3>3. The language demo you can type into</h3>
+<p>I added <code>run_vlm.py --interactive</code>: the sim keeps running and serves a small web page (live scene + wrist camera, a text box, a log, a reset button) on port 8780. Typing an instruction runs: survey views → Qwen grounds the object → depth + camera model give a 3D point → IK grasp. Idle rendering is throttled to about 5 fps so it doesn't starve other GPU jobs.</p>
+
+<h3>4. Failures you reported, and what actually caused them</h3>
+<table>
+  <tr><th>You saw</th><th>Real cause</th><th>Fix</th></tr>
+  <tr><td>"Put the red cube outside the tray" kept moving other cubes into the tray</td><td>Only two place targets existed: the tray, or stacking on an object. Any label containing "tray" meant "in the tray". Also, the label check only read text, and Qwen happily called the wrong cube "red".</td><td>Table placement ("outside", "out of", "on the table") at a free reachable spot; colour check on the label.</td></tr>
+  <tr><td>Cube in the tray couldn't be moved onto the green cube</td><td>The survey views (yaw 0, ±0.65 rad) never looked at the tray (about 1.6 rad). Qwen invented a "blue cube" box on another cube.</td><td>Added a tray-facing survey view; added a <b>pixel colour check</b> inside each box. Re-test: blue taken from the tray and stacked on green (z 0.053 m).</td></tr>
+  <tr><td>Can't stack three cubes. Is it a model limit?</td><td>Not the arm (IK reaches 4 cubes high with 0 mm error) and not the grounding. One instruction mapped to <b>one</b> pick-and-place, so "stack the three cubes" produced one move. Two single steps (green on red, blue on green) already made a correct 3-stack at z = 0.087 m.</td><td>A decomposer splits compound instructions (stack-N, "then", "and" + a second action) into single steps. End-to-end re-test: green → red, then blue → green, ending at z 0.052 and 0.087 m.</td></tr>
+</table>
+
+<h3>5. Training problems</h3>
+<ul>
+  <li><b>Crash:</b> 32 data-loader workers → <code>dav1d: Cannot allocate memory</code>. Each AV1 decoder spawned one thread per host core (252).</li>
+  <li><b>Stall:</b> with 12 workers, step 0 never finished. Same cause. I capped decoder threads at 2 in the venv's copy of <code>lerobot/datasets/video_utils.py</code> (a local patch; redo it if the venv is rebuilt).</li>
+  <li><b>Slow:</b> about 6–9 s/step. The GPU is shared with other people's <code>orbitvla.train</code> jobs (not touched) and with the demo.</li>
+</ul>
+
+<h2>Honest limits</h2>
+<ul>
+  <li>The language demo has been tried on a handful of instructions, not benchmarked. Grounding takes about 9–14 s per view, and a request can take 10–40 s.</li>
+  <li>Placement is automatic: "outside the tray" gets a free table spot. "Left of the green cube" isn't supported.</li>
+  <li>"Pick up the sock" can't work yet: no such object exists in the scene, and a 4-DOF claw can't grasp a deformable object in PhysX. Rigid stand-in props would have to be added.</li>
+  <li>The compound form "A and the blue cube on the green cube" (no second verb) isn't split yet.</li>
+  <li>The trained SmolVLA only knows "pick colour X → tray". It would not follow "stack" or "put outside" without more demonstrations.</li>
+  <li>The Isaac Sim GUI also works on the VNC desktop (:1), but the web page is the main interface.</li>
+</ul>
+
+<h2>Run it</h2>
+<pre>cd /root/isaac-workbench/roarm_m2s_pick
+./run_vlm.sh --headless --interactive      # starts Qwen server + sim, UI on http://HOST:8780/
+./train_vla.sh --batch_size=64 --steps=4000 --save_freq=500 --num_workers=12 \
+  --policy.scheduler_decay_steps=4000 --policy.scheduler_warmup_steps=200
+./run_vla.sh --headless --episodes 20 --record   # closed-loop eval once a checkpoint exists
+# CKPT=outputs/smolvla_roarm/checkpoints/000500/pretrained_model ./run_vla.sh ...</pre>
+
+<h2>Next steps</h2>
+<ol>
+  <li>Wait for the step-500 checkpoint, run the closed-loop eval on unseen layouts, and report a real success rate.</li>
+  <li>If it's low: more steps, fewer actions per chunk, more varied demonstrations, or switch to π0.5.</li>
+  <li>Add rigid props the VLM can name, and relative placement ("next to", "left of").</li>
+  <li>Fix the navbot URDF import.</li>
+</ol>
+
+</main>
+</body>
+</html>
