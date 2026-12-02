@@ -4,7 +4,9 @@ All Isaac Sim project work happens in this repo (`/root/isaac-workbench`, remote
 The Isaac Sim source checkout at `/root/IsaacSim` is reference only (skills, docs); do not put project work there.
 
 ## Resuming work
-Each project may have a `HANDOFF.md` with current status, next steps and gotchas; read it first
+Read [HISTORY.md](HISTORY.md) first: decisions with reasons, the timeline and the current process across projects.
+Add a dated entry there for every decision, finished stage or change of direction, and keep "Current process" up to date.
+Each project may have a `HANDOFF.md` with current status, next steps and gotchas; read it too
 (e.g. [roarm_m2s_pick/HANDOFF.md](roarm_m2s_pick/HANDOFF.md)). Update it before you stop.
 
 ## Environment

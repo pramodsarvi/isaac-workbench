@@ -14,3 +14,7 @@ _out*/
 **/data/
 **/outputs/
 **/logs/to_lerobot.log
+
+# exported policy weights (large): keep out of git
+roarm_m2s_pick/policies/*/
+roarm_m2s_pick/policies/active

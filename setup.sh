@@ -39,6 +39,18 @@ if [[ " $* " == *" --models "* ]]; then
     .venv-models/bin/pip install -q --no-deps --ignore-installed torchvision==0.26.0 torchaudio==$TORCH_V \
       --index-url https://download.pytorch.org/whl/cu128
   fi
+  # Cap AV1 decoder threads: pyav's default is one per host core (252 here), which stalls/crashes the data loader.
+  .venv-models/bin/python - <<'PYPATCH'
+import glob, re
+for p in glob.glob(".venv-models/lib/python3*/site-packages/lerobot/datasets/video_utils.py"):
+    s = open(p).read()
+    if "workbench patch" not in s:
+        s = s.replace("        stream = container.streams.video[0]\n        # Seek to the nearest keyframe",
+                      "        stream = container.streams.video[0]\n"
+                      "        stream.codec_context.thread_count = 2  # workbench patch: auto = one decoder thread per host core\n"
+                      "        # Seek to the nearest keyframe", 1)
+        open(p, "w").write(s); print("patched", p)
+PYPATCH
   LD_LIBRARY_PATH=$CONDA_PREFIX/lib .venv-models/bin/python -c "
 import lerobot, transformers, torchvision
 from lerobot.policies.smolvla.modeling_smolvla import SmolVLAPolicy
