@@ -70,16 +70,17 @@ else
   [ -f assets/usd/navbot_en01/navbot_en01/navbot_en01.usda ] || python scripts/import_urdf.py || die "URDF import failed"
 fi
 
-say "4/7 preflight (4 envs, random actions)"
-if ! python "$NR/common/preflight.py" "$P" --headless; then
-  if [ "$target" = duck ]; then
-    say "preflight failed; retrying without the foot-contact sensor"
-    python "$NR/common/preflight.py" "$P" --headless --no-contacts || die "preflight failed: fix Isaac Lab API calls in src/*/lab_env.py (see the traceback above)"
-    EXTRA+=(--no-contacts); say "continuing WITHOUT the gait reward (expect standing/shuffling; fix the contact prim path later)"
-  else
-    die "preflight failed: fix Isaac Lab API calls in src/*/lab_env.py (see the traceback above)"
-  fi
-fi
+say "4/7 preflight (4 envs, random actions): try all features, then drop the riskiest ones one at a time"
+# Each feature uses Isaac Lab APIs that were never run here; a failing one is dropped rather than blocking training.
+if [ "$target" = duck ]; then CHAIN=("" "--no-contacts" "--no-contacts --no-terrain" "--no-contacts --no-terrain --no-dr")
+else CHAIN=("" "--no-terrain" "--no-terrain --no-dr"); fi
+OK=0
+for f in "${CHAIN[@]}"; do
+  say "preflight with features off: ${f:-none}"
+  if python "$NR/common/preflight.py" "$P" --headless $f; then OK=1; read -r -a EXTRA <<< "$f"; break; fi
+done
+[ $OK = 1 ] || die "preflight failed even with every optional feature off: fix the core Isaac Lab calls in src/*/lab_env.py (traceback above)"
+[ ${#EXTRA[@]} -gt 0 ] && say "WARNING: training with ${EXTRA[*]}: fix that feature later (see TRAINING_PLAN.md); sim-to-real is weaker without it"
 
 train(){ python scripts/train.py --headless --run "$1" --envs "$2" --iters "$3" --seed "$SEED" --lr "$LR" \
            --max-minutes "$MAX_MIN" "${EXTRA[@]+"${EXTRA[@]}"}" ${4:-}; }
@@ -105,6 +106,11 @@ done
 say "7/7 evaluate + export"
 [ -f policies/policy.pt ] || die "no policies/policy.pt written"
 if [ "$target" = duck ]; then CMDS=("0 0 0" "0.15 0 0" "0.25 0 0" "0 0 0.5"); else CMDS=("0 0 0.065" "0.2 0 0.065" "0 1.0 0.065"); fi
-for c in "${CMDS[@]}"; do python scripts/play.py --headless --steps 500 --cmd $c || say "play failed for cmd $c"; done
-python scripts/play.py --headless --steps 50 --cmd ${CMDS[1]} --export || say "export failed (policy.pt is still usable)"
+for c in "${CMDS[@]}"; do
+  say "eval cmd [$c]: training conditions (terrain/DR as trained)"
+  python scripts/play.py --headless --steps 500 --cmd $c "${EXTRA[@]+"${EXTRA[@]}"}" || say "play failed for cmd $c"
+  say "eval cmd [$c]: nominal (flat, no randomisation)"
+  python scripts/play.py --headless --steps 500 --cmd $c --no-terrain --no-dr || say "play failed for cmd $c"
+done
+python scripts/play.py --headless --steps 50 --cmd ${CMDS[1]} --no-terrain --no-dr --export || say "export failed (policy.pt is still usable)"
 say "done. Policy: $P/policies/policy.pt (+ export/). Push: $WB/tools/push_stage.sh $P \"$(basename "$P"): RL $RUN trained\""

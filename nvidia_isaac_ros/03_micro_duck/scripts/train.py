@@ -18,7 +18,7 @@ p.add_argument("--run", default="walk")
 p.add_argument("--resume", action="store_true")
 p.add_argument("--save-every", type=int, default=25)
 p.add_argument("--max-minutes", type=float, default=0, help="stop (and save) after this wall time; 0 = no limit")
-p.add_argument("--no-contacts", action="store_true", help="drop the foot-contact sensor and gait reward (fallback if the sensor fails)")
+sys.path.insert(0, os.path.join(ROOT, "..", "common")); from locorl.flags import add_flags, apply_flags; add_flags(p)
 AppLauncher.add_app_launcher_args(p)                     # adds --headless, --device, ...
 a = p.parse_args()
 app = AppLauncher(a).app
@@ -26,8 +26,7 @@ app = AppLauncher(a).app
 from locorl.trainer import train
 from micro_duck.lab_env import DuckWalkEnv, DuckWalkCfg
 
-cfg = DuckWalkCfg(); cfg.scene.num_envs = a.envs; cfg.seed = a.seed
-if a.no_contacts: cfg.disable_contacts()
+cfg = DuckWalkCfg(); cfg.scene.num_envs = a.envs; cfg.seed = a.seed; apply_flags(cfg, a)
 env = DuckWalkEnv(cfg)
 train(env, cfg.observation_space, cfg.action_space, ROOT, a.run, iters=a.iters, horizon=a.horizon, lr=a.lr,
       seed=a.seed, resume=a.resume, save_every=a.save_every, max_minutes=a.max_minutes)

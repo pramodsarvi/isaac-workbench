@@ -18,6 +18,7 @@ p.add_argument("--run", default="balance")
 p.add_argument("--resume", action="store_true")
 p.add_argument("--save-every", type=int, default=25)
 p.add_argument("--max-minutes", type=float, default=0, help="stop (and save) after this wall time; 0 = no limit")
+sys.path.insert(0, os.path.join(ROOT, "..", "common")); from locorl.flags import add_flags, apply_flags; add_flags(p)
 AppLauncher.add_app_launcher_args(p)                     # adds --headless, --device, ...
 a = p.parse_args()
 app = AppLauncher(a).app
@@ -25,7 +26,7 @@ app = AppLauncher(a).app
 from locorl.trainer import train
 from navbot_en01.lab_env import NavbotEnv, NavbotCfg
 
-cfg = NavbotCfg(); cfg.scene.num_envs = a.envs; cfg.seed = a.seed
+cfg = NavbotCfg(); cfg.scene.num_envs = a.envs; cfg.seed = a.seed; apply_flags(cfg, a)
 env = NavbotEnv(cfg)
 train(env, cfg.observation_space, cfg.action_space, ROOT, a.run, iters=a.iters, horizon=a.horizon, lr=a.lr,
       seed=a.seed, resume=a.resume, save_every=a.save_every, max_minutes=a.max_minutes)
