@@ -1,3 +1,22 @@
+## UPDATE 2026-12-03 (later): objects task, i.e. pick household objects by name
+Code, assets and 7 CPU tests (`python -m pytest tests`) are done; **nothing has run in Isaac Sim yet.** Commands are in
+README "Pick objects by name". First run on the GPU box:
+1. `python scripts/run_vla.py --objects --expert --headless --episodes 50 --record --name expert`. Look at
+   `logs/vla_demo.gif`: are the YCB textures visible, do objects rest where expected, and does any keep rolling?
+   Then check the per-object expert success in `logs/eval_expert_seen.json`.
+2. If an object fails often, tune it in this order:
+   - catalog `grasp_z` (a fraction of the height; add it in `tools/fetch_objects.py`);
+   - the collision type (`convexDecomposition` for concave shapes);
+   - the mass or friction.
+   Last resort: drop it from `OBJECTS`. The foam brick and lemon are the tightest fits (5.1 and 5.3 cm).
+3. Collect with `scripts/collect_many.sh N EPS`. Two collectors used ~60 GB of VRAM before, so check `nvidia-smi`.
+   Kill workers by pid. Re-running resumes.
+4. Convert with `--glob 'obj_*'`; it takes about 25 min per 300 episodes, so expect hours for 2000. Then train with
+   `DATASET=roarm_objects`.
+Gotchas: parked objects sit invisible on a hidden slab at z = -1 m. `sim.cubes` holds every catalog object in this
+mode, and `sim.active` lists the ones on the table. Plum and dice must never become training targets
+(`objects.check_train_episode`).
+
 ## UPDATE 2026-12-03: hardware will be the RoArm-M2-Pro
 Same geometry as the M2-S (checked against Waveshare firmware; see assets/robots/roarm_m2s/SOURCE.md). `ROARM_VARIANT`
 (default `m2pro`) sets masses/servo settings in `src/roarm/variants.py`. Untested in Isaac Sim: first thing on the GPU box,

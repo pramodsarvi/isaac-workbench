@@ -59,6 +59,34 @@ env so it reuses its CUDA torch; it has its own cu128 torchvision/torchaudio bec
 and needs `LD_LIBRARY_PATH=/opt/conda/envs/env_isaacsim/lib`, which the scripts set). Datasets and checkpoints live
 in `data/` and `outputs/` (not in git).
 
+## Pick objects by name (household objects, bigger dataset)
+The cube task only teaches three colour words. The **objects task** teaches the policy to tell objects apart by
+name: 8 real household objects (YCB scans: banana, strawberry, lemon, plum, marker, golf ball, foam brick, dice) and
+7 procedural ones (red/green/blue/yellow cube, orange ball, green and purple can). Each scene puts 3-5 of them on
+the table, and usually includes a look-alike distractor (lemon next to the golf ball and banana; strawberry next to the
+plum and red cube; and so on). The instruction uses one of 8 phrasings ("put the marker in the tray", "grab the
+strawberry and drop it in the tray", ...). Details: `src/roarm/objects.py`, assets: `assets/objects/SOURCE.md`.
+
+```bash
+source ../../env.sh
+python -m pytest tests                                            # CPU: catalog, layouts, splits, grasps
+python scripts/run_vla.py --objects --expert --headless --episodes 50 --name expert   # scripted upper bound
+scripts/collect_many.sh 4 500                                     # 4 parallel collectors -> ~2000 demos (resumable)
+LD_LIBRARY_PATH=$CONDA_PREFIX/lib ../../.venv-models/bin/python tools/to_lerobot.py --raw data/raw --glob 'obj_*' \
+    --out data/lerobot/roarm_objects --repo-id local/roarm_objects
+DATASET=roarm_objects NAME=smolvla_objects STEPS=20000 SAVE_FREQ=2000 ./train_headless.sh start
+RUN=smolvla_objects tools/export_policy.sh last
+for s in seen unseen_phrasing unseen_object; do ./run_vla.sh --headless --objects --split $s --episodes 100 --name smolvla_obj; done
+```
+**Evaluation splits** (seeds 1000+, never used for training; `to_lerobot.py` refuses leaks):
+`seen` = training objects and phrasings, new scenes; `unseen_phrasing` = 3 wordings never trained on;
+`unseen_object` = plum and dice as targets (in training they only appear as distractors). Each run writes
+`logs/eval_<name>_<split>.json` with the success rate (95% CI), the **wrong-object rate** (something other than the
+named object ended up in the tray, which measures whether the policy reads the name) and per-object results.
+
+Limits of the 4-DOF claw: no wrist, so long objects are laid out pointing away from the base. Objects must be at most
+5.5 cm across the jaws, so apples, mugs and cans were left out (see SOURCE.md).
+
 ## How the scripted pipeline works (classical, the VLA's teacher)
 1. **Survey**: the arm raises the forearm so the wrist camera looks down at the table, from up to three base angles.
 2. **Detect**: colour masks in RGB -> pixels + `distance_to_image_plane` depth -> 3D points via the camera intrinsics
@@ -110,6 +138,8 @@ tools/check_camera.py      camera model vs simulated camera pose
 - [x] 3b. Demonstration recording: 350 expert episodes (97-99% expert success) -> LeRobot dataset
 - [ ] 4. Fine-tune a VLA (SmolVLA) on the demos (pipeline verified; full run stopped at step ~200, see HANDOFF.md)
 - [ ] 5. Closed-loop VLA control in Isaac Sim + evaluation vs. the scripted expert
+- [ ] 6. Objects task: pick 15 household/procedural objects by name (13 trained targets), ~2000 demos, 3 eval splits (code + CPU tests done;
+      not run in Isaac Sim yet)
 
 ## Gotchas
 - The URDF converter leaves the `Physics` variant unselected (no physics at all) and writes convex-hull colliders

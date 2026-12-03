@@ -16,16 +16,18 @@ def _smooth(n):
     return [0.5 - 0.5 * np.cos(np.pi * (i + 1) / n) for i in range(n)]
 
 
-def plan(q_start, cube_xy, cube_yaw, slot_index=0, fps=15, rng=None, place_xyz=None, grasp_z=None):
+def plan(q_start, cube_xy, cube_yaw, slot_index=0, fps=15, rng=None, place_xyz=None, grasp_z=None, y_off=None):
     """Generator of joint targets (float32[4]) for one pick-and-place.
 
     place_xyz: where the held cube's centre should be released (default: a slot in the tray, 9 cm up).
+    y_off: sideways claw offset (default: kinematics.grasp_offset for a cube; plan_object passes the object's own).
     """
     rng = rng or np.random.default_rng()
     j = lambda lo, hi: int(round(rng.uniform(lo, hi) * fps))  # noqa: E731  (randomised segment durations)
     grasp = np.array([cube_xy[0], cube_xy[1], 0.6 * scene.CUBE if grasp_z is None else grasp_z])
     above = grasp + [0, 0, 0.07]
-    y_off = K.grasp_offset(cube_yaw, np.arctan2(cube_xy[1], cube_xy[0]), scene.CUBE)
+    if y_off is None:
+        y_off = K.grasp_offset(cube_yaw, np.arctan2(cube_xy[1], cube_xy[0]), scene.CUBE)
     q = np.asarray(q_start, float)
 
     def joint_move(q_from, q_to, n):
@@ -75,7 +77,34 @@ def plan(q_start, cube_xy, cube_yaw, slot_index=0, fps=15, rng=None, place_xyz=N
     for _ in range(j(0.3, 0.4)):
         yield opened
     # 7. back home (claw closed so it does not hide the wrist camera)
-    from roarm.sim_env import home_pose
-
-    for t in joint_move(opened, home_pose().astype(float), j(1.2, 1.5)):
+    home = K.survey_pose()          # = sim_env.home_pose(), without importing Isaac Sim
+    home[3] = K.GRIPPER_CLOSED
+    for t in joint_move(opened, home.astype(float), j(1.2, 1.5)):
         yield t
+
+
+def object_grasp(entry, pos, quat):
+    """Grasp point (xyz), sideways offset and the object's width across the jaws, for a catalog object at pos/quat.
+    The jaw direction depends on where the arm points, so solve, read the claw's +y axis, and repeat once."""
+    from roarm import objects as O
+
+    xy = np.asarray(pos, float)[:2]
+    y_off, q = K.GRASP_Y, None
+    for _ in range(2):
+        q, _ = K.ik_grasp(np.array([xy[0], xy[1], 0.03]), q0=q, y_off=y_off)
+        geo = O.grasp_geometry(entry, pos, quat, K.fk(q)["hand_tcp"][:3, 1])
+        xy, y_off = geo["xy"], geo["y_off"]
+    z = O.grasp_height(entry, geo)
+    return np.array([xy[0], xy[1], z]), y_off, geo
+
+
+def plan_object(q_start, entry, pos, quat, fps=15, rng=None):
+    """Pick-and-place for a catalog object (task "objects") into the objects-task tray. Generator like plan()."""
+    from roarm import objects as O
+
+    rng = rng or np.random.default_rng()
+    g, y_off, geo = object_grasp(entry, pos, quat)
+    slot = O.TRAY_CENTER + rng.uniform(-0.025, 0.025, 2)
+    drop_z = max(0.09, g[2] - geo["bottom"] + 0.05)   # object's underside >= 5 cm above the tray floor
+    yield from plan(q_start, g[:2], 0.0, fps=fps, rng=rng, place_xyz=np.array([*slot, drop_z]), grasp_z=g[2],
+                    y_off=y_off)

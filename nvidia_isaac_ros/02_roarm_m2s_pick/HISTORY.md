@@ -4,7 +4,19 @@ Decisions (with reasons), timeline and current process for this project. Add a d
 stage or change of direction, and keep "Current process" up to date. Gotchas and resume commands: `HANDOFF.md`.
 Workbench-wide decisions: [../HISTORY.md](../HISTORY.md).
 
-## Current process (as of 2026-12-02)
+## Current process (as of 2026-12-03)
+
+**New: the objects task** (pick things by name). Code, assets and CPU tests are done, but nothing has run in Isaac Sim
+yet. Order on the GPU box:
+1. Run the expert upper bound (`python scripts/run_vla.py --objects --expert --headless --episodes 50`) and drop or
+   tune any object it fails on.
+2. `scripts/collect_many.sh 4 500`, then `to_lerobot.py --glob 'obj_*'`.
+3. `DATASET=roarm_objects ./train_headless.sh start`.
+4. Evaluate all three splits.
+
+The cube-task notes below still apply.
+
+### Earlier (2026-12-02)
 
 **All GPU processes from this session were stopped at the user's request** (training at step ~300/4000, loss 0.18, **no checkpoint saved, so that run is lost**; interactive sim and Qwen server also stopped). To continue: `./train_headless.sh start` (fresh run; needs a fresh `outputs/smolvla_roarm`, which does not exist now), `./run_vlm.sh --headless --interactive` for the language demo.
 
@@ -22,6 +34,24 @@ Next steps, in order:
 4. Decide where trained weights live (Hugging Face Hub vs Git LFS); nothing is uploaded yet.
 
 ## Decisions (with reasons)
+
+- **2026-12-03 Objects task: pick by name, bigger dataset (user request: "train on a bigger dataset, identify objects,
+  pick them up by name").** The user chose the RoArm (not the SO-101) and real household meshes.
+  - **Objects.** YCB scans (CC BY 4.0), converted to plain USD by `tools/fetch_objects.py` and committed (12 MB). Only
+    objects at most 5.5 cm across the claw were kept: banana, strawberry, lemon, plum, marker, golf ball, foam brick and
+    dice. Racquetball, cup and padlock were measured and dropped. Seven procedural shapes were added (four cubes, an
+    orange ball, two cans), giving 15 objects.
+  - **Grasping.** The claw has no wrist, so long objects are spawned pointing away from the base. Width is measured
+    on the ±2 cm slice between the fingers, so a curved banana counts as its 4 cm cross-section, not its 7.3 cm hull.
+    The target's pose is rejected if it does not fit the real claw axis; the arm plane is 3 cm off the base axis.
+  - **Name grounding.** 3-5 objects per scene, with a distractor from the target's confusion group 70% of the time, and
+    8 instruction phrasings with aliases.
+  - **Evaluation.** Three splits: seen, unseen phrasing (3 eval-only wordings) and unseen object (plum and dice are
+    only distractors in training). The wrong-object rate is reported as the "did it read the name" metric.
+    `to_lerobot.py` refuses held-out targets, eval phrasings and seeds of 1000 or more.
+  - **Scale.** `scripts/collect_many.sh` runs parallel collectors with resume. The planned dataset is about 2000
+    episodes, roughly 7x the cube set.
+  - **Not done.** Nothing has run in Isaac Sim (written on the Mac). The VLM route (Qwen) still only handles cubes.
 
 - **2026-12-02 Use open-weight models only, locally.** Qwen2.5-VL-3B for language grounding, SmolVLA (450M) for the learned policy. Alternatives considered and not chosen yet: pi0/pi0.5, GR00T N1.5, ACT/Diffusion Policy, OpenVLA (see the write-up). Reason for SmolVLA first: already integrated and cheapest to fine-tune.
 - **2026-12-02 Two control paths, kept separate.** The learned VLA only knows "pick colour X -> tray" (its training data). Free-form language ("stack", "outside the tray") goes through the VLM + scripted controller path. A "pick up the sock" request needs rigid props in the scene first; the claw cannot grasp deformable objects in PhysX.

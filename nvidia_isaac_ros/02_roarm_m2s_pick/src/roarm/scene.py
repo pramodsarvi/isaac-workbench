@@ -51,7 +51,10 @@ def sample_cubes(rng, n=3):
     return out
 
 
-def build(stage, seed=0):
+def build(stage, seed=0, task="cubes", catalog=None):
+    """task "cubes": three coloured cubes, 11 cm tray (the original task, used by run_sim/run_vlm/collect_demos).
+    task "objects": the catalog's household objects as a parked pool (build_objects), 15 cm tray (objects.TRAY_*).
+    Returns {name: rigid-body prim path}."""
     rng = np.random.default_rng(seed)
     UsdGeom.Xform.Define(stage, "/World")
     stage.SetDefaultPrim(stage.GetPrimAtPath("/World"))
@@ -66,7 +69,12 @@ def build(stage, seed=0):
 
     _box(stage, "/World/Table", (0.1, 0, -0.02), (1.0, 1.0, 0.04), (0.55, 0.5, 0.45), "/World/Looks/Table")
     # drop tray: thin floor plate + four low walls
-    tx, ty, s, h = *TRAY_CENTER, TRAY_SIZE, 0.02
+    if task == "objects":
+        from roarm import objects as O
+        tray_c, tray_s = O.TRAY_CENTER, O.TRAY_SIZE
+    else:
+        tray_c, tray_s = TRAY_CENTER, TRAY_SIZE
+    tx, ty, s, h = *tray_c, tray_s, 0.02
     _box(stage, "/World/Tray/Floor", (tx, ty, 0.002), (s, s, 0.004), (0.9, 0.9, 0.9), "/World/Looks/Tray")
     for i, (dx, dy, sx, sy) in enumerate(((s / 2, 0, 0.006, s), (-s / 2, 0, 0.006, s), (0, s / 2, s, 0.006),
                                           (0, -s / 2, s, 0.006))):
@@ -98,6 +106,8 @@ def build(stage, seed=0):
     pm.CreateStaticFrictionAttr(1.2)
     pm.CreateDynamicFrictionAttr(1.0)
     pm.CreateRestitutionAttr(0.0)
+    if task == "objects":
+        return build_objects(stage, catalog, friction)
     cubes = {}
     for (name, rgb), (p, yaw) in zip(COLORS.items(), sample_cubes(rng)):
         path = f"/World/Cubes/{name}"
@@ -115,6 +125,69 @@ def build(stage, seed=0):
         UsdShade.MaterialBindingAPI(prim).Bind(friction, UsdShade.Tokens.weakerThanDescendants, "physics")
         cubes[name] = path
     return cubes
+
+
+PARK_Z = -1.0   # parked objects rest on a hidden slab 1 m below the table, invisible, out of every camera
+
+
+def prim_name(name):
+    return name.replace(" ", "_").replace("-", "_")
+
+
+def park_position(i):
+    return np.array([-1.5 + 0.2 * (i % 10), -2.0 - 0.2 * (i // 10), PARK_Z])
+
+
+def build_objects(stage, catalog, friction):
+    """One rigid body per catalog entry under /World/Objects/<name>, all parked (reset_objects places a few).
+    YCB meshes reference their .usda (object frame = rigid-body frame) with convex collision; primitives are UsdGeom
+    Cube / Sphere / Cylinder (implicit collision shapes)."""
+    from pxr import PhysxSchema
+    from roarm import objects as O
+
+    slab = _box(stage, "/World/ParkingSlab", (-0.6, -2.4, PARK_Z - 0.02), (2.6, 1.4, 0.04), (0.3, 0.3, 0.3),
+                "/World/Looks/Slab")
+    UsdGeom.Imageable(slab.GetPrim()).MakeInvisible()
+    paths = {}
+    for i, (name, e) in enumerate(catalog.items()):
+        path = f"/World/Objects/{prim_name(name)}"
+        root = UsdGeom.Xform.Define(stage, path)
+        p = park_position(i) + [0, 0, O.rest_z(e)]
+        root.AddTranslateOp().Set(Gf.Vec3d(*p.tolist()))
+        root.AddOrientOp().Set(Gf.Quatf(1, 0, 0, 0))
+        if e["kind"] in ("cube", "sphere", "cylinder"):
+            if e["kind"] == "cube":
+                geom = UsdGeom.Cube.Define(stage, path + "/geom")
+                geom.CreateSizeAttr(e["size"])
+            elif e["kind"] == "sphere":
+                geom = UsdGeom.Sphere.Define(stage, path + "/geom")
+                geom.CreateRadiusAttr(e["size"] / 2)
+            else:
+                geom = UsdGeom.Cylinder.Define(stage, path + "/geom")
+                geom.CreateRadiusAttr(e["size"] / 2)
+                geom.CreateHeightAttr(e["height"])
+                geom.CreateAxisAttr("Z")
+            geom.CreateDisplayColorAttr([Gf.Vec3f(*e["rgb"])])
+            UsdShade.MaterialBindingAPI.Apply(geom.GetPrim()).Bind(
+                _material(stage, f"/World/Looks/{prim_name(name)}", e["rgb"], 0.4))
+            colliders = [geom.GetPrim()]
+        else:
+            g = stage.DefinePrim(path + "/geom", "Xform")
+            g.GetReferences().AddReference(os.path.join(ROOT, e["usd"]))
+            colliders = [stage.GetPrimAtPath(path + "/geom/mesh")]
+        for c in colliders:
+            UsdPhysics.CollisionAPI.Apply(c)
+            if e["kind"] == "ycb":
+                UsdPhysics.MeshCollisionAPI.Apply(c).CreateApproximationAttr(e.get("collision", "convexHull"))
+            UsdShade.MaterialBindingAPI.Apply(c).Bind(friction, UsdShade.Tokens.weakerThanDescendants, "physics")
+        prim = root.GetPrim()
+        UsdPhysics.RigidBodyAPI.Apply(prim)
+        UsdPhysics.MassAPI.Apply(prim).CreateMassAttr(float(e["mass"]))
+        # balls and fruit roll for ever on a frictionless-rolling PhysX table; damp it so scenes settle
+        PhysxSchema.PhysxRigidBodyAPI.Apply(prim).CreateAngularDampingAttr(3.0 if e.get("round") else 0.5)
+        UsdGeom.Imageable(prim).MakeInvisible()
+        paths[name] = path
+    return paths
 
 
 def add_look_at_camera(stage, path, eye, target, focal=18.0):

@@ -47,6 +47,13 @@ objects other than the cubes. An interactive web page (port 8780) lets you type 
 4. **Run:** `./run_vla.sh --episodes 20` starts the policy server and lets the model drive the arm closed-loop,
    scoring whether the named cube ends up in the tray.
 
+## 4. Objects task: pick it up by name (code ready, not run)
+The same Route B, with a harder dataset. 15 objects are used: 8 real household scans from the YCB set and 7 simple
+shapes. A scene holds 3-5 of them, usually including a look-alike of the target, and the instruction comes in many
+wordings ("put the marker in the tray"). A scripted expert records about 2000 demonstrations using parallel
+collectors (`scripts/collect_many.sh`), and SmolVLA is fine-tuned on them. Evaluation runs on three splits: new
+scenes, new wordings, and targets never trained on. It reports how often the wrong object ends up in the tray.
+
 ## Status
 | Step | State |
 |---|---|
@@ -55,6 +62,7 @@ objects other than the cubes. An interactive web page (port 8780) lets you type 
 | Demos for Route B | done (data local, not in git) |
 | SmolVLA fine-tune | **not done**: stopped at step ~300, no checkpoint saved |
 | Closed-loop VLA success rate | not measured |
+| Objects task (by name) | code + assets + CPU tests; not run in Isaac Sim |
 
 ## Next
 Re-run the fine-tune to completion, evaluate on unseen seeds, then decide whether to continue here or in

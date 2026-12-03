@@ -10,9 +10,10 @@ import omni.replicator.core as rep
 from isaacsim.core.experimental.prims import Articulation, RigidPrim
 from isaacsim.core.simulation_manager import SimulationManager
 from PIL import Image
-from pxr import UsdLux
+from pxr import UsdGeom, UsdLux
 
 from roarm import kinematics as K
+from roarm import objects as O
 from roarm import scene
 from roarm import variants
 
@@ -31,13 +32,17 @@ def home_pose():
 
 
 class RoArmSim:
-    def __init__(self, seed=0, headless=True, hires_wrist=False):
+    def __init__(self, seed=0, headless=True, hires_wrist=False, task="cubes"):
+        """task "cubes": the original three-cube task (reset()). task "objects": named household objects
+        (reset_objects(); see src/roarm/objects.py)."""
         self.rng = np.random.default_rng(seed)
+        self.task = task
         stage_utils.create_new_stage()
         stage_utils.set_stage_up_axis("Z")
         stage_utils.set_stage_units(meters_per_unit=1.0)
         self.stage = stage_utils.get_current_stage()
-        self.cube_paths = scene.build(self.stage, seed)
+        self.catalog, self.heldout = O.load_catalog() if task == "objects" else ({}, [])
+        self.cube_paths = scene.build(self.stage, seed, task=task, catalog=self.catalog)
         self.variant = variants.current()
         variants.scale_link_masses(self.stage, scene.ROBOT, variants.mass_ratio(self.variant))
         scene.add_look_at_camera(self.stage, SCENE_CAM, eye=(0.40, -0.26, 0.30), target=(0.09, 0.05, 0.03), focal=15.0)
@@ -68,7 +73,8 @@ class RoArmSim:
         self.arm.set_dof_gains(stiffnesses=np.array([v.stiffness]), dampings=np.array([v.damping]), dof_indices=self.idx)
         self.arm.set_dof_max_efforts(np.array([v.max_effort]), dof_indices=self.idx)
         print(f"[roarm] variant {v.name} ({v.servo}), link masses x{variants.mass_ratio(v):.3f}", flush=True)
-        self.cubes = {n: RigidPrim(p) for n, p in self.cube_paths.items()}
+        self.cubes = {n: RigidPrim(p) for n, p in self.cube_paths.items()}   # task "objects": every catalog object
+        self.active = []                                                      # objects on the table this episode
         self.dome = UsdLux.DomeLight(self.stage.GetPrimAtPath("/World/Lights/Dome"))
         self.target = home_pose()
 
@@ -134,3 +140,45 @@ class RoArmSim:
             self.control_step()
         color = str(self.rng.choice(list(self.cubes)))
         return color, TASK.format(color=color)
+
+    # ---------------- task "objects" ----------------
+    def object_pose(self, name):
+        """(position[3], quat (w, x, y, z)) of the object frame (objects.py)."""
+        p, quat = self.cubes[name].get_world_poses()
+        return p.numpy()[0].astype(float), quat.numpy()[0].astype(float)
+
+    def objects_in_tray(self):
+        return [n for n in self.active if O.in_tray(self.object_pose(n)[0])]
+
+    def object_success(self, target):
+        """The named object rests in the tray and nothing else was put there."""
+        return self.objects_in_tray() == [target]
+
+    def _put(self, name, pos, quat, visible):
+        rb = self.cubes[name]
+        rb.set_world_poses(positions=np.asarray(pos, float)[None], orientations=np.asarray(quat, float)[None])
+        rb.set_velocities(linear_velocities=np.zeros((1, 3)), angular_velocities=np.zeros((1, 3)))
+        img = UsdGeom.Imageable(self.stage.GetPrimAtPath(self.cube_paths[name]))
+        img.MakeVisible() if visible else img.MakeInvisible()
+
+    def reset_objects(self, split="train", seed=None):
+        """New scene of 3-5 catalog objects (one is the target), the rest parked. Returns objects.sample_episode's dict.
+        seed: re-seed first so evaluation episode k is always the same scene (eval seeds >= 1000)."""
+        if seed is not None:
+            self.rng = np.random.default_rng(seed)
+        ep = O.sample_episode(self.catalog, self.heldout, self.rng, split=split)
+        for i, name in enumerate(self.catalog):
+            if name in ep["layout"]:
+                self._put(name, *ep["layout"][name], True)
+            else:
+                self._put(name, scene.park_position(i) + [0, 0, O.rest_z(self.catalog[name])], O.yaw_quat(0.0), False)
+        self.active = list(ep["layout"])
+        self.dome.GetIntensityAttr().Set(float(250 * self.rng.uniform(0.6, 1.4)))
+        self.dome.GetColorAttr().Set(tuple(float(c) for c in self.rng.uniform(0.85, 1.0, 3)))
+        q0 = home_pose() + np.r_[self.rng.normal(0, 0.04, 3), 0.0].astype(np.float32)
+        self.arm.set_dof_positions(q0[None], dof_indices=self.idx)
+        self.arm.set_dof_velocities(np.zeros((1, 4)), dof_indices=self.idx)
+        self.set_target(q0)
+        for _ in range(int(0.7 * FPS)):  # settle (round things roll a little), warm up the renderer
+            self.control_step()
+        return ep

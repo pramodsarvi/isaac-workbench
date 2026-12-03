@@ -7,12 +7,16 @@
 #   ./train_headless.sh resume           continue from the newest checkpoint
 #
 # Knobs (env vars): STEPS=4000 SAVE_FREQ=500 WORKERS=12 BATCH=auto|<n> NAME=smolvla_roarm EXTRA="--some.lerobot=arg"
+#                   DATASET=roarm_pick|roarm_objects (data/lerobot/<DATASET>, repo id local/<DATASET>)
+# Objects task (pick by name, bigger dataset):
+#   DATASET=roarm_objects NAME=smolvla_objects STEPS=20000 SAVE_FREQ=2000 ./train_headless.sh start
+#   add EXTRA="--policy.train_expert_only=false" to also fine-tune the VLM (more memory; try if names get confused)
 # Afterwards plug the model in:  tools/export_policy.sh last   (then ./run_vla.sh uses it)
 set -euo pipefail
 cd "$(dirname "$0")"
 STEPS="${STEPS:-4000}"; SAVE_FREQ="${SAVE_FREQ:-500}"; WORKERS="${WORKERS:-12}"; BATCH="${BATCH:-auto}"
 NAME="${NAME:-smolvla_roarm}"; OUT="outputs/$NAME"; if [ "$NAME" = smolvla_roarm ]; then LOG="logs/train_smolvla.log"; else LOG="logs/train_${NAME}.log"; fi; PIDF="outputs/${NAME}.pid"
-DATA="data/lerobot/roarm_pick"
+DATASET="${DATASET:-roarm_pick}"; DATA="data/lerobot/$DATASET"
 MODELS_PY="../../.venv-models/bin/python"
 mkdir -p outputs logs
 
@@ -56,7 +60,7 @@ case "${1:-}" in
     [ -d "$OUT" ] && { echo "$OUT exists: use 'resume', or move it away to start fresh"; exit 1; }
     preflight
     launch --policy.path=lerobot/smolvla_base --policy.empty_cameras=1 --policy.push_to_hub=false --policy.device=cuda \
-      --dataset.repo_id=local/roarm_pick --dataset.root="$DATA" \
+      --dataset.repo_id="local/$DATASET" --dataset.root="$DATA" \
       --batch_size="$BATCH" --steps="$STEPS" --save_freq="$SAVE_FREQ" --log_freq=20 --num_workers="$WORKERS" \
       --policy.scheduler_decay_steps="$STEPS" --policy.scheduler_warmup_steps=200 \
       --trackio.enable=false --output_dir="$OUT"
