@@ -1,0 +1,140 @@
+"""Nova Carter in the warehouse, publishing the sensor topics Isaac ROS perception needs (stage 1).
+
+    ./run.sh --headless --profile vslam               # front stereo + camera_info, robot idle (drive it with teleop)
+    ./run.sh --headless --profile nvblox --drive circle --seconds 120
+    ./run.sh --headless --list-topics                 # load, print/save the topic table, exit
+
+Pattern follows Isaac Sim 6.1 standalone_examples/api/isaacsim.ros2.bridge/carter_stereo.py: open the ROS 2 sample scene,
+switch on the asset's own ROS 2 sensor graphs, play, and drive with geometry_msgs/Twist on /cmd_vel.
+Writes logs/topics.json (+ .md): the topic names read from the robot's graphs, which the Isaac ROS launch files remap to.
+"""
+import argparse
+import json
+import os
+import sys
+import time
+
+parser = argparse.ArgumentParser()
+parser.add_argument("--headless", action="store_true")
+parser.add_argument("--scene", choices=["navigation", "warehouse"], default="navigation",
+                    help="navigation: Isaac/Samples/ROS2/Scenario/carter_warehouse_navigation.usd (robot included); "
+                         "warehouse: Simple_Warehouse/full_warehouse.usd + Nova_Carter_ROS.usd added")
+parser.add_argument("--profile", choices=["vslam", "nvblox", "lidar", "all"], default="vslam")
+parser.add_argument("--drive", choices=["none", "circle", "spin"], default="none",
+                    help="none: listen to /cmd_vel from outside (teleop, Nav2); circle/spin: publish /cmd_vel here")
+parser.add_argument("--seconds", type=float, default=0.0, help="stop after this much sim time (0 = run until closed)")
+parser.add_argument("--list-topics", action="store_true", help="print the topic table and exit")
+args, _ = parser.parse_known_args()
+
+from isaacsim import SimulationApp  # must come before any omni/pxr import
+
+app = SimulationApp({"headless": args.headless})
+
+import carb  # noqa: E402
+import isaacsim.core.experimental.utils.app as app_utils  # noqa: E402
+import isaacsim.core.experimental.utils.stage as stage_utils  # noqa: E402
+import omni.usd  # noqa: E402
+from isaacsim.core.experimental.utils.app import enable_extension  # noqa: E402
+from isaacsim.core.simulation_manager import SimulationManager  # noqa: E402
+from isaacsim.storage.native import get_assets_root_path  # noqa: E402
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+sys.path.insert(0, os.path.join(ROOT, "src"))
+from nova_carter import sensors  # noqa: E402
+
+DT = 1.0 / 60.0
+ROBOT = "/World/Nova_Carter_ROS"
+SCENES = {"navigation": "/Isaac/Samples/ROS2/Scenario/carter_warehouse_navigation.usd",
+          "warehouse": "/Isaac/Environments/Simple_Warehouse/full_warehouse.usd"}
+ROBOT_USD = "/Isaac/Samples/ROS2/Robots/Nova_Carter_ROS.usd"
+
+enable_extension("isaacsim.ros2.bridge")
+app.update()
+
+assets = get_assets_root_path()
+if assets is None:
+    carb.log_error("Isaac Sim assets root not found (set /persistent/isaac/asset_root/default or ISAAC asset env)")
+    app.close()
+    sys.exit(1)
+print(f"[carter] assets: {assets}", flush=True)
+
+omni.usd.get_context().open_stage(assets + SCENES[args.scene], None)
+app.update(); app.update()
+while stage_utils.is_stage_loading():
+    app.update()
+stage = stage_utils.get_current_stage()
+if args.scene == "warehouse":
+    stage_utils.add_reference_to_stage(assets + ROBOT_USD, ROBOT)
+    for _ in range(3):
+        app.update()
+    while stage_utils.is_stage_loading():
+        app.update()
+if not stage.GetPrimAtPath(ROBOT).IsValid():
+    carb.log_error(f"robot prim {ROBOT} not in the scene; prims under /World: "
+                   f"{[str(p.GetPath()) for p in stage.GetPrimAtPath('/World').GetChildren()]}")
+    app.close()
+    sys.exit(1)
+
+status = sensors.apply(ROBOT, args.profile)
+on = [n.split("/sensors/")[1] for n, s in status.items() if s == "on"]
+bad = {n: s for n, s in status.items() if s not in ("on", "off")}
+print(f"[carter] profile {args.profile}: {len(on)} render products on: {on}", flush=True)
+for n, s in bad.items():
+    print(f"[carter]   MISSING {n}: {s}", flush=True)
+# publish even before a subscriber appears (as the Isaac Sim Nova Carter benchmark does), so `ros2 topic hz` works at once
+carb.settings.get_settings().set_bool("/exts/isaacsim.ros2.bridge/publish_without_verification", True)
+
+topics = sensors.discover_topics(stage, ROBOT)
+os.makedirs(os.path.join(ROOT, "logs"), exist_ok=True)
+with open(os.path.join(ROOT, "logs", "topics.json"), "w") as f:
+    json.dump({"scene": args.scene, "profile": args.profile, "enabled": on, "missing": bad, "publishers": topics}, f,
+              indent=1)
+with open(os.path.join(ROOT, "logs", "topics.md"), "w") as f:
+    f.write("| topic | type | frame | node |\n|---|---|---|---|\n")
+    for r in topics:
+        f.write(f"| {(r['namespace'] + '/' if r['namespace'] else '')}{r['topic']} | {r['type']} | {r['frame']} | "
+                f"{r['node'].replace(ROBOT, '')} |\n")
+print(f"[carter] {len(topics)} ROS 2 nodes with topics -> logs/topics.md", flush=True)
+for r in topics:
+    print(f"   {r['topic']:<45} {r['type']:<32} {r['frame']}", flush=True)
+if args.list_topics:
+    app.close()
+    sys.exit(1 if bad else 0)
+
+SimulationManager.setup_simulation(dt=DT, device="cpu")
+app_utils.play()
+for _ in range(60):  # settle
+    app.update()
+
+pub = node = None
+if args.drive != "none":
+    import rclpy  # system rclpy if sourced, else the copy bundled with Isaac Sim
+    from geometry_msgs.msg import Twist
+
+    rclpy.init()
+    node = rclpy.create_node("carter_driver")
+    pub = node.create_publisher(Twist, "cmd_vel", 10)
+    msg = Twist()
+    if args.drive == "circle":   # slow arc: translation + rotation gives cuVSLAM parallax (pure spin does not)
+        msg.linear.x, msg.angular.z = 0.3, 0.15
+    else:
+        msg.angular.z = 0.4
+
+print(f"[carter] running (drive={args.drive}); check with: ros2 topic hz /front_stereo_camera/left/image_raw",
+      flush=True)
+frame, t0 = 0, time.time()
+while app.is_running():
+    app.update()
+    frame += 1
+    if pub is not None and frame % 2 == 0:
+        pub.publish(msg)
+    if args.seconds and frame * DT >= args.seconds:
+        break
+    if frame % 600 == 0:
+        print(f"[carter] sim {frame * DT:.0f} s, wall {time.time() - t0:.0f} s", flush=True)
+
+if node is not None:
+    node.destroy_node()
+    rclpy.shutdown()
+app_utils.stop()
+app.close()
