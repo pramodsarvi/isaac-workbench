@@ -10,7 +10,7 @@ Workbench-wide decisions: [../HISTORY.md](../HISTORY.md).
 yet. Order on the GPU box:
 1. Run the expert upper bound (`python scripts/run_vla.py --objects --expert --headless --episodes 50`) and drop or
    tune any object it fails on.
-2. `scripts/collect_many.sh 4 500`, then `to_lerobot.py --glob 'obj_*'`.
+2. `scripts/collect_many.sh 2 1000`, then `to_lerobot.py --glob 'obj_*'`.
 3. `DATASET=roarm_objects ./train_headless.sh start`.
 4. Evaluate all three splits.
 

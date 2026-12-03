@@ -48,6 +48,17 @@ def test_episodes_valid_and_split_clean():
         O.check_train_episode(HELD[0], O.TEMPLATES[0], HELD)
 
 
+def test_claw_zone_kept_clear():
+    rng = np.random.default_rng(4)
+    for _ in range(80):
+        ep = O.sample_episode(CAT, HELD, rng)
+        t = ep["target"]
+        zone = O.claw_zone(CAT[t], *ep["layout"][t])
+        for n, pq in ep["layout"].items():
+            if n != t:
+                assert not O.in_zone(O.world_points(CAT[n], *pq), zone), (t, n)
+
+
 def test_confusable_distractors_common():
     rng = np.random.default_rng(1)
     hits = n = 0

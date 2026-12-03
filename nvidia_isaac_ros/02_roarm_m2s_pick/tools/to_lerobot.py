@@ -24,7 +24,7 @@ parser.add_argument("--raw", default="data/raw")
 parser.add_argument("--out", default="data/lerobot/roarm_pick")
 parser.add_argument("--repo-id", default="local/roarm_pick")
 parser.add_argument("--fps", type=int, default=15)
-parser.add_argument("--glob", default="*", help="run directories under --raw to include (e.g. 'obj_*')")
+parser.add_argument("--glob", default="run*", help="run directories under --raw (cube task: run*, objects: 'obj_*')")
 args = parser.parse_args()
 
 JOINTS = ["base", "shoulder", "elbow", "gripper"]
@@ -51,6 +51,10 @@ for i, f in enumerate(files):
     task = str(e["task"])
     if "seed" in e and int(e["seed"]) >= 1000:
         raise SystemExit(f"{f}: eval seed {int(e['seed'])} in training data")
+    kinds = counts.setdefault("_kinds", set())
+    kinds.add("target" in e)
+    if len(kinds) > 1:
+        raise SystemExit("cube-task and objects-task episodes mixed: pick one with --glob")
     if "target" in e:   # objects task: held-out names and eval-only phrasings must never be trained on
         O.check_train_episode(str(e["target"]), str(e["template"]), HELD)
         counts[str(e["target"])] = counts.get(str(e["target"]), 0) + 1
@@ -61,6 +65,7 @@ for i, f in enumerate(files):
     if i % 50 == 0:
         print(f"  {i + 1}/{len(files)}", flush=True)
 ds.finalize()
+counts.pop("_kinds", None)
 if counts:
     print("episodes per target:", dict(sorted(counts.items())))
 print("frames", ds.num_frames, "episodes", ds.num_episodes, "->", args.out)

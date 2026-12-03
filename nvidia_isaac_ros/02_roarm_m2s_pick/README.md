@@ -71,13 +71,16 @@ strawberry and drop it in the tray", ...). Details: `src/roarm/objects.py`, asse
 source ../../env.sh
 python -m pytest tests                                            # CPU: catalog, layouts, splits, grasps
 python scripts/run_vla.py --objects --expert --headless --episodes 50 --name expert   # scripted upper bound
-scripts/collect_many.sh 4 500                                     # 4 parallel collectors -> ~2000 demos (resumable)
+scripts/collect_many.sh 2 1000                                    # 2 parallel collectors -> 2000 demos, ~2.5 h (resumable)
 LD_LIBRARY_PATH=$CONDA_PREFIX/lib ../../.venv-models/bin/python tools/to_lerobot.py --raw data/raw --glob 'obj_*' \
     --out data/lerobot/roarm_objects --repo-id local/roarm_objects
-DATASET=roarm_objects NAME=smolvla_objects STEPS=20000 SAVE_FREQ=2000 ./train_headless.sh start
+DATASET=roarm_objects NAME=smolvla_objects STEPS=12000 SAVE_FREQ=1000 ./train_headless.sh start
 RUN=smolvla_objects tools/export_policy.sh last
 for s in seen unseen_phrasing unseen_object; do ./run_vla.sh --headless --objects --split $s --episodes 100 --name smolvla_obj; done
 ```
+Time: conversion ~25 min per 300 episodes (~3 h for 2000); training 12k steps at 2-2.8 s/step on a free A100
+(batch 96) is ~7-9 h, up to ~30 h on a shared GPU (5-9 s/step). First checkpoint at step 1000: evaluate it early.
+
 **Evaluation splits** (seeds 1000+, never used for training; `to_lerobot.py` refuses leaks):
 `seen` = training objects and phrasings, new scenes; `unseen_phrasing` = 3 wordings never trained on;
 `unseen_object` = plum and dice as targets (in training they only appear as distractors). Each run writes

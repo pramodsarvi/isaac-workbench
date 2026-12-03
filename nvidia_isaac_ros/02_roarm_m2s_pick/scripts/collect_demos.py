@@ -9,7 +9,7 @@ Convert with tools/to_lerobot.py (models venv).
 
   python scripts/collect_demos.py --episodes 100 --seed 0 --out data/raw/run0                 # three cubes by colour
   python scripts/collect_demos.py --task objects --episodes 400 --seed 200 --out data/raw/obj_w0   # objects by name
-  scripts/collect_many.sh 6 400        # 6 parallel collectors x 400 episodes of the objects task
+  scripts/collect_many.sh 2 1000       # 2 parallel collectors x 1000 episodes of the objects task
 Re-running with the same --out resumes: existing episodes are kept and counted. Seeds >= 1000 are evaluation seeds.
 """
 import argparse
@@ -53,7 +53,7 @@ out = os.path.join(ROOT, args.out)
 os.makedirs(out, exist_ok=True)
 ok = len(glob.glob(os.path.join(out, "ep_*.npz")))
 # a resumed run must not replay the scenes it already recorded: offset the seed by the episodes on disk
-sim = RoArmSim(seed=args.seed if ok == 0 else args.seed * 100003 + ok, task=args.task)
+sim = RoArmSim(seed=args.seed if ok == 0 else (args.seed + 1) * 100003 + ok, task=args.task)  # never 1000+k
 if ok:
     print(f"[collect] resuming {args.out}: {ok} episodes already there", flush=True)
 tried, per_obj = 0, {}

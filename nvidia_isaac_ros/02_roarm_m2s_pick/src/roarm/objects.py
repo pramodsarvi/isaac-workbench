@@ -106,7 +106,26 @@ def _clear(pts, others, tray_margin=0.02):
     return True
 
 
-def place(entry, rng, others, yaw_noise=0.25, tries=200, graspable=False):
+def claw_zone(entry, pos, quat):
+    """Footprint the open claw sweeps when it descends on this object: in the claw frame (jaw axis s, radial r) from
+    1.5 cm beyond the fixed-jaw side to the moving jaw opened ~6.2 cm past it, +-3 cm along the arm.
+    -> (jaw, radial, (s_lo, s_hi), (r_lo, r_hi)). Other objects must stay out of it, or the claw lands on them."""
+    jaw = np.asarray(jaw_axis(pos), float)[:2]
+    jaw /= np.linalg.norm(jaw)
+    radial = np.array([jaw[1], -jaw[0]])
+    pts = world_points(entry, pos, quat)[:, :2]
+    s, r = pts @ jaw, pts @ radial
+    c_r = 0.5 * (r.max() + r.min())
+    return jaw, radial, (s.min() - 0.015, s.min() + 0.075), (c_r - 0.03, c_r + 0.03)
+
+
+def in_zone(pts, zone):
+    jaw, radial, (s0, s1), (r0, r1) = zone
+    s, r = pts[:, :2] @ jaw, pts[:, :2] @ radial
+    return bool(np.any((s > s0) & (s < s1) & (r > r0) & (r < r1)))
+
+
+def place(entry, rng, others, yaw_noise=0.25, tries=200, graspable=False, zone=None):
     """Random pose (pos, quat) with the long axis roughly radial; None if nothing fits.
     graspable: also require the slice between the claw's fingers to fit the claw (target only: a 7.8 x 5.2 cm brick
     rotated 0.2 rad off radial is already 6 cm across the jaws)."""
@@ -120,7 +139,7 @@ def place(entry, rng, others, yaw_noise=0.25, tries=200, graspable=False):
         pts = world_points(entry, pos, q)
         if graspable and grasp_geometry(entry, pos, q, jaw_axis(pos))["width"] > CLAW_MAX_WIDTH:
             continue
-        if _clear(pts, others):
+        if _clear(pts, others) and (zone is None or not in_zone(pts, zone)):
             return pos, q
     return None
 
@@ -151,15 +170,17 @@ def sample_episode(catalog, heldout, rng, split="train", n_min=3, n_max=5, p_con
     rest = [k for k in others if k not in picks]
     picks += [str(k) for k in rng.choice(rest, size=n - 1 - len(picks), replace=False)]
     order = [target] + picks    # target placed first so it always fits
-    layout, pts = {}, []
+    layout, pts, zone = {}, [], None
     for name in order:
-        got = place(catalog[name], rng, pts, graspable=name == target)
+        got = place(catalog[name], rng, pts, graspable=name == target, zone=zone)
         if got is None:
             if name == target:
                 return sample_episode(catalog, heldout, rng, split, n_min, n_max, p_confusable)
             continue
         layout[name] = got
         pts.append(world_points(catalog[name], *got))
+        if name == target:
+            zone = claw_zone(catalog[name], *got)
     templates = EVAL_ONLY_TEMPLATES if split == "unseen_phrasing" else TEMPLATES
     ti = int(rng.integers(len(templates)))
     aliases = catalog[target].get("aliases") or [target]

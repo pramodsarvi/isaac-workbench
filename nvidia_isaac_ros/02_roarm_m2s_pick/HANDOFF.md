@@ -13,6 +13,11 @@ README "Pick objects by name". First run on the GPU box:
    Kill workers by pid. Re-running resumes.
 4. Convert with `--glob 'obj_*'`; it takes about 25 min per 300 episodes, so expect hours for 2000. Then train with
    `DATASET=roarm_objects`.
+Time budget: collection ~2.5 h (2 x 1000), conversion ~3 h, training 12k steps ~7-9 h on a free A100 (checkpoint
+every 1000 steps; the last cube run was lost for lack of one).
+First-run checks: `from pxr import PhysxSchema` must import in 6.1 (scene.build_objects uses it for angular damping).
+CPU tests need numpy + scipy (+ usd-core for the two expert tests); on the GPU box run them in a plain venv, not after
+SimulationApp, or the expert tests skip.
 Gotchas: parked objects sit invisible on a hidden slab at z = -1 m. `sim.cubes` holds every catalog object in this
 mode, and `sim.active` lists the ones on the table. Plum and dice must never become training targets
 (`objects.check_train_episode`).

@@ -9,7 +9,7 @@
 # Knobs (env vars): STEPS=4000 SAVE_FREQ=500 WORKERS=12 BATCH=auto|<n> NAME=smolvla_roarm EXTRA="--some.lerobot=arg"
 #                   DATASET=roarm_pick|roarm_objects (data/lerobot/<DATASET>, repo id local/<DATASET>)
 # Objects task (pick by name, bigger dataset):
-#   DATASET=roarm_objects NAME=smolvla_objects STEPS=20000 SAVE_FREQ=2000 ./train_headless.sh start
+#   DATASET=roarm_objects NAME=smolvla_objects STEPS=12000 SAVE_FREQ=1000 ./train_headless.sh start
 #   add EXTRA="--policy.train_expert_only=false" to also fine-tune the VLM (more memory; try if names get confused)
 # Afterwards plug the model in:  tools/export_policy.sh last   (then ./run_vla.sh uses it)
 set -euo pipefail
