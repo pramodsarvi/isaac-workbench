@@ -24,7 +24,13 @@ Stage 1 code written; CPU tests pass on the Mac. Next on the GPU box: `tools/imp
   141aea7). contract.py, kinematics.py (URDF FK, DLS IK), CPU tests 5/5. Top-down IK reaches 39/60 grid points over
   x 0.15-0.32, y +-0.15, z 0.02/0.08 m; misses are the far/high edge (vertical approach at reach limit).
 
+- **2026-12-03** `scene.py` (layout sampler, bowl, front + wrist cameras) and `expert.py` (6-joint scripted
+  pick-and-place, tilts the approach when vertical is out of reach) written; CPU tests 8/8: grasp within 4 mm and bowl
+  within 2 cm on >= 57/60 random layouts. Still to write: sim_env, collect_demos, to_lerobot, VLA server + eval loop.
+
 ## Known limits and open questions
+- Wrist camera orientation assumes the URDF link is a ROS optical frame (+z forward); jaw closing axis vs wrist_roll
+  (`expert.JAW_ROLL_OFFSET`) unverified.
 - Which tool axis points along the jaws: kinematics assumes gripper_frame_link z; confirm in check_fk / a render.
 - URDF-importer drive units vs LeIsaac's Isaac Lab gains (17.8 / 0.6): set gains at runtime via Articulation.
 - Real-arm units depend on each arm's calibration; expect small per-joint offsets (stage 7).
