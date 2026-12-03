@@ -28,6 +28,7 @@ gotchas live in each project's `HANDOFF.md`.
 - **2026-12-02 This machine:** A100 80 GB, 252 cores, fresh disk. Host-wide defaults sized for few cores break things (e.g. one video-decoder thread per core stalled training; see `roarm_m2s_pick/HISTORY.md`).
 
 ## Timeline
+- **2026-12-04** 12_desk_sorter_roarm: Phase A app for the Waveshare RoArm-M2-S (user has no hardware or GPU yet). Mock/sim/serial/HTTP backends, safety layer, text parser, executor, web UI, real-trial protocol, gpu/run_all.sh. CPU tests 52/52; mock app run end to end; real arm and Isaac unrun.
 - **2026-12-04** Real-world application roadmap written (`docs/REAL_WORLD_PLAN.md`): SO-101 desk/lab sorter first, then kitting/QC, LeKiwi fetch & inventory, Crazyflie inventory scan. Hardware not chosen yet.
 - **2026-12-03** Four new open-source robot projects at the user's request (08 LeKiwi, 09 Go2, 10 Crazyflie, 11 OpenArm). Large upstream meshes (LeKiwi, Go2) are fetched by pinned-SHA scripts, not committed. Go2 added a `go2` target to `common/run_training.sh` and `common/preflight.py`. Next: real-hardware path, starting with SO-101 (07) then LeKiwi.
 - **2026-12-02** Session wrap-up at the user's request: all session GPU processes stopped, training deferred, `HANDOFF.md` written/refreshed in every project (and the template), everything pushed.

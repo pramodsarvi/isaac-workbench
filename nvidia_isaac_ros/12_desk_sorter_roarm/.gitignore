@@ -1,0 +1,6 @@
+# mock-mode run logs and local venv (real-arm logs ARE committed with eval trials)
+logs/runs/*_mock.jsonl
+logs/runs/*_test.jsonl
+logs/gpu_run_all.log
+.venv/
+config/calibration.yaml.bak

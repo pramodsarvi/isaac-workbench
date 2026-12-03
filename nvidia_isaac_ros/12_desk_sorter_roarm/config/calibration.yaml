@@ -1,0 +1,33 @@
+# Sim (02 roarm.kinematics / URDF) <-> real (Waveshare firmware T:102 / T:105) joint mapping:
+#     real = sign * sim + offset        (radians, per joint)
+# UNVERIFIED DEFAULTS, derived 2026-12-04 by reading the firmware source (RoArm-M2_module.h) against 02's FK:
+#   base:     sim +q turns the arm to the robot's right (-y); firmware + = left             -> sign -1, offset 0
+#   shoulder: sim +q leans the upper arm backwards (-x); firmware + = leans forward/down    -> sign -1, offset 0
+#   elbow:    sim 0 = forearm up, pi/2 = horizontal forward; firmware pi/2 = horizontal at init, + = down
+#                                                                                           -> sign +1, offset 0
+#   hand:     sim 0 = closed, 0.95 = open; firmware ~3.14 = grab/closed, 1.57 = release     -> sign -1, offset pi
+# Run tools/calibrate.py on the real arm; it overwrites this file and sets verified: true.
+# real_min / real_max: firmware clamps (base +-pi, shoulder +-pi/2, elbow servo 512..3071 steps, hand 700..3396).
+verified: false
+notes: defaults from firmware source reading, not measured
+joints:
+  base:
+    sign: -1
+    offset: 0.0
+    real_min: -3.1416
+    real_max: 3.1416
+  shoulder:
+    sign: -1
+    offset: 0.0
+    real_min: -1.5708
+    real_max: 1.5708
+  elbow:
+    sign: 1
+    offset: 0.0
+    real_min: -0.785
+    real_max: 3.141
+  hand:
+    sign: -1
+    offset: 3.14159
+    real_min: 1.074
+    real_max: 5.21

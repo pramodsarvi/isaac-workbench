@@ -1,0 +1,114 @@
+"""Desk-sorter app: web UI + task queue + executor on one robot backend.
+
+  python scripts/run_app.py --backend mock                         Mac, no hardware, no Isaac (numpy world)
+  python scripts/run_app.py --backend serial --port /dev/cu.usbserial-XXXX     real RoArm over USB (UNVERIFIED)
+  python scripts/run_app.py --backend http --host 192.168.4.1                  real RoArm over Wi-Fi (UNVERIFIED)
+  python scripts/run_app.py --backend sim [--headless]             Isaac Sim (GPU box; main-thread stepping)
+Options: --policy expert|vla  --world mock|fixed|sim  --fast (mock: no real-time pacing)  --voice  --ui-port 8790
+Use ./run.sh, which picks the right Python (env.sh only for sim).
+"""
+import argparse
+import os
+import sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "src"))
+from desk_sorter import paths  # noqa: E402,F401  (only sys.path: puts 02's src first; no omni/pxr import)
+
+ap = argparse.ArgumentParser()
+ap.add_argument("--backend", default="mock", choices=["mock", "sim", "serial", "http"])
+ap.add_argument("--world", default=None, choices=["mock", "fixed", "sim"],
+                help="default: mock for mock, sim for sim, fixed (cell.yaml fixed_layout) for real arms")
+ap.add_argument("--policy", default="expert", choices=["expert", "vla"])
+ap.add_argument("--port", default=None, help="serial port")
+ap.add_argument("--host", default="192.168.4.1", help="RoArm IP (http backend)")
+ap.add_argument("--ui-host", default="127.0.0.1", help="0.0.0.0 to reach the UI from another machine")
+ap.add_argument("--ui-port", type=int, default=8790)
+ap.add_argument("--seed", type=int, default=0)
+ap.add_argument("--objects", type=int, default=4, help="mock/sim scene size")
+ap.add_argument("--fast", action="store_true", help="mock: no real-time pacing")
+ap.add_argument("--voice", action="store_true", help="enable Whisper speech input (pip install faster-whisper)")
+ap.add_argument("--vlm", action="store_true", help="ask 02's Qwen VLM server when the rule parser finds nothing")
+ap.add_argument("--headless", action="store_true")
+args = ap.parse_args()
+world_kind = args.world or {"mock": "mock", "sim": "sim"}.get(args.backend, "fixed")
+
+sim = None
+if args.backend == "sim" or world_kind == "sim":
+    from isaacsim import SimulationApp  # before any omni/pxr import (CLAUDE.md)
+
+    simapp = SimulationApp({"headless": args.headless})
+    from roarm.sim_env import RoArmSim  # noqa: E402
+
+import numpy as np  # noqa: E402
+
+from desk_sorter.app.executor import Executor  # noqa: E402
+from desk_sorter.app.parser import VLMHook  # noqa: E402
+from desk_sorter.app.runlog import RunLog  # noqa: E402
+from desk_sorter.app.service import SorterApp  # noqa: E402
+from desk_sorter.app.tasks import Cell  # noqa: E402
+from desk_sorter.app.web import serve  # noqa: E402
+from desk_sorter.app import world as W  # noqa: E402
+from desk_sorter.robot import SafeRobot, make_backend  # noqa: E402
+from roarm import objects as O  # noqa: E402
+
+cell = Cell.load()
+problems = cell.validate()
+if problems:
+    sys.exit("config/cell.yaml: " + "; ".join(problems))
+catalog, heldout = O.load_catalog()
+if args.backend == "sim" or world_kind == "sim":
+    sim = RoArmSim(seed=args.seed, headless=args.headless, task="objects")
+    sim.reset_objects(split="seen", seed=1000 + args.seed)
+
+inner = make_backend(args.backend, port=args.port, host=args.host, realtime=not args.fast, sim=sim)
+robot = SafeRobot(inner, {**cell.safety, "watchdog_s": 10.0} if args.backend == "sim" else cell.safety)
+if world_kind == "mock":
+    world = W.MockWorld.random(catalog, cell, np.random.default_rng(args.seed), n=args.objects, heldout=heldout)
+elif world_kind == "sim":
+    world = W.SimWorld(sim, cell)
+else:
+    world = W.FixedWorld(catalog, cell)
+log = RunLog(args.backend)
+log.event("config", backend=args.backend, world=world_kind, policy=args.policy, objects=world.visible(),
+          calibration_verified=getattr(getattr(inner, "cal", None), "verified", None))
+pace = not (args.fast and args.backend == "mock")
+ex = Executor(robot, world, cell, catalog, policy=args.policy, log=log, pace=pace and args.backend != "sim",
+              seed=args.seed)
+vlm = VLMHook(cell.executor.get("vlm_server", "http://127.0.0.1:8767")) if args.vlm else None
+voice = None
+if args.voice:
+    from desk_sorter.app.voice import WhisperVoice
+
+    voice = WhisperVoice()
+app = SorterApp(robot, world, cell, catalog, ex, log, vlm=vlm, threaded=args.backend != "sim")
+print(f"[desk_sorter] backend={args.backend} world={world_kind} policy={args.policy} on table: {world.visible()}",
+      flush=True)
+print(f"[desk_sorter] run log: {log.path}", flush=True)
+import signal  # noqa: E402
+
+signal.signal(signal.SIGTERM, lambda *a: (_ for _ in ()).throw(KeyboardInterrupt()))
+try:
+    if args.backend == "sim":
+        serve(app, args.ui_host, args.ui_port, voice, block=False)
+        print(f"[desk_sorter] UI on http://{args.ui_host}:{args.ui_port}", flush=True)
+        import time
+
+        last = 0.0
+        while simapp.is_running():
+            if app.process_next() is None:
+                inner.step()
+            if time.time() - last > 1.0:      # refresh what the web thread may read (Isaac: main thread only)
+                world.visible()
+                world.snapshot_png()
+                inner.get_joints()
+                last = time.time()
+    else:
+        serve(app, args.ui_host, args.ui_port, voice, block=True)
+except KeyboardInterrupt:
+    pass
+finally:
+    app.close()
+    robot.close()
+    if sim is not None:
+        simapp.close()

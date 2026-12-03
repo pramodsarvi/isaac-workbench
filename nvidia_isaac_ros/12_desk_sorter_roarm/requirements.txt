@@ -1,0 +1,9 @@
+# Mac / mock mode (no Isaac, no GPU):   python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+# The GPU box's env_isaacsim already has numpy/scipy/pxr; add pyyaml + pyserial there if missing.
+numpy
+scipy            # 02 kinematics IK
+pyyaml           # config/*.yaml
+usd-core         # pxr: 02's expert imports roarm.scene (pip wheel, no Isaac needed)
+pyserial         # real arm over USB (RoArmSerial)
+pytest           # tests
+# optional:  faster-whisper (./run.sh --voice; needs ffmpeg for browser audio)

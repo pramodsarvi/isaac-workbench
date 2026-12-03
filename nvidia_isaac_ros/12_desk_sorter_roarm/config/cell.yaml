@@ -1,0 +1,55 @@
+# The work cell, in the ROBOT BASE FRAME (metres): origin on the base axis at table height, +x forward, +y left.
+# Same frame as 02's sim (objects spawn in the annulus r 0.16-0.26 m, angle -0.75..0.50 rad in front of the arm).
+# Measure your real cell with a ruler from the centre of the base and edit; tests check every bin is reachable.
+
+bins:
+  - id: 1
+    name: tray
+    names: ["bin 1", "bin one", "first bin", "tray", "the tray", "left bin"]
+    center: [-0.02, 0.25]      # = 02 objects.TRAY_CENTER: the only bin the 02 VLA was trained on
+    size: [0.15, 0.15]
+    drop_z: 0.09               # release height of the grasp point (02 expert: >= 9 cm)
+    vla: true                  # a VLA policy may be used for this bin (task text uses "the tray")
+  - id: 2
+    name: right bin
+    names: ["bin 2", "bin two", "second bin", "right bin"]
+    center: [-0.02, -0.25]
+    size: [0.12, 0.12]
+    drop_z: 0.09
+    vla: false                 # not in 02's training data -> scripted expert only
+  - id: 3
+    name: back bin
+    names: ["bin 3", "bin three", "third bin", "back bin"]
+    center: [-0.20, 0.13]
+    size: [0.10, 0.10]
+    drop_z: 0.10
+    vla: false
+
+default_bin: 1                 # "put the lemon away" / "clear the desk" without a bin
+
+# Object area (where things to sort lie): 02's annulus. Used by mock scenes and to reject bins placed in it.
+object_area: {r_min: 0.16, r_max: 0.26, a_min: -0.75, a_max: 0.50}
+
+# Real arm WITHOUT a camera yet: put objects on marked spots and list them here (robot frame, metres, yaw rad).
+# The `fixed` world backend uses this; success is then confirmed by the operator (eval/record_trial.py).
+fixed_layout:
+  lemon: {pos: [0.20, 0.00], yaw: 0.0}
+  marker: {pos: [0.18, -0.10], yaw: 0.0}
+  red cube: {pos: [0.21, 0.08], yaw: 0.0}
+
+safety:
+  max_speed: 2.5               # rad/s, any joint (clamped)
+  max_jump: 1.2                # rad, largest single-command change of base/shoulder/elbow
+  workspace_min: [-0.35, -0.40, 0.0]
+  workspace_max: [0.42, 0.40, 0.66]
+  table_z: 0.0
+  table_margin: 0.002          # jaw tips come within 5 mm of the table during 02 expert grasps
+  watchdog_s: 1.0
+
+executor:
+  fps: 15                      # 02's control/dataset rate
+  time_scale: 1.0              # >1 slows the scripted expert down (use 2.0 on the first real runs)
+  retries: 1                   # retry-once
+  vla_server: http://127.0.0.1:8766
+  vla_max_seconds: 15
+  vlm_server: http://127.0.0.1:8767
