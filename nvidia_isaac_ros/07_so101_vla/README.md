@@ -28,9 +28,41 @@ gripper 0..100); 30 fps; cameras `front` + `wrist` at 256x256 (SmolVLA base: sta
 ## Run (GPU box)
 ```bash
 source ../../env.sh
-python tools/import_urdf.py          # stage 1: URDF -> assets/robots/so101/usd/
-python tools/check_fk.py             # numpy FK vs PhysX, expect < 2 mm
-python -m pytest tests               # CPU tests (also run on the Mac)
+python tools/import_urdf.py                       # 1. URDF -> USD
+python tools/check_fk.py                          #    numpy FK vs PhysX, expect < 2 mm
+./run.sh tools/check_camera.py                    # 2. logs/check_camera_*.png: is the wrist camera the right way round?
+./run.sh --episodes 5                             #    GUI: watch the scripted expert
+./run.sh scripts/evaluate.py --headless --policy expert --episodes 100      # 3. expert upper bound, target > 90%
+./run.sh scripts/collect_demos.py --episodes 300 --seed 0 --out data/raw/run0   # 4. demos (seeds < 1000 only)
+./run.sh scripts/collect_demos.py --episodes 300 --seed 1 --out data/raw/run1 --dr 1
+LD_LIBRARY_PATH=$CONDA_PREFIX/lib ../../.venv-models/bin/python tools/to_lerobot.py --raw data/raw
+./train.sh start; ./train.sh status               #    SmolVLA fine-tune (background, resumable by NAME)
+CKPT=outputs/smolvla_taskA/checkpoints/last/pretrained_model NAME=smolvla_ft ./eval.sh --episodes 100
+python -m pytest tests                            # CPU tests (also run on the Mac)
+```
+Results land in `logs/eval_<name>.json` (per-episode rows, success rate, Wilson 95% interval); add each to the table below.
+
+### Zero-shot baselines
+`CKPT=lerobot/smolvla_base NAME=smolvla_zeroshot ./eval.sh`. If the Hub checkpoint has no saved pre/post-processor, the
+server says so; then build one from our dataset's stats (LeRobot `make_pre_post_processors(..., dataset_stats=...)`).
+Expect near 0%: the base model never saw this scene. The number matters as the floor.
+
+### Results
+| Policy | Data | Eval split | Success (95% CI) |
+|---|---|---|---|
+| scripted expert | privileged state | seeds 1000-1099 | not run |
+
+## Files
+```
+src/so101_vla/contract.py      joints, LeRobot units, cameras, fps (the data contract)
+src/so101_vla/kinematics.py    FK/IK parsed from the URDF
+src/so101_vla/scene.py         layout sampler, bowl, cameras (pure layout logic is CPU-tested)
+src/so101_vla/expert.py        scripted pick-and-place (CPU-tested on 60 layouts)
+src/so101_vla/sim_env.py       Isaac Sim env: reset(seed), 30 Hz control, observe, success
+src/so101_vla/policy_server.py LeRobot policy over HTTP (/reset, /act), LeRobot units in and out
+scripts/  run_sim.py (viewer)  collect_demos.py  evaluate.py
+tools/    import_urdf.py  check_fk.py  check_camera.py  to_lerobot.py
+train.sh  eval.sh  run.sh
 ```
 
 ## Stages

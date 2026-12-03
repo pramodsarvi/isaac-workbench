@@ -109,9 +109,11 @@ def add_look_at_camera(stage, path, eye, target, focal=18.0):
     m[:3, :3] = np.c_[x, np.cross(z, x), z]
     m[:3, 3] = eye
     cam = UsdGeom.Camera.Define(stage, path)
-    cam.CreateFocalLengthAttr(focal)
+    cam.CreateFocalLengthAttr(float(focal))
     cam.CreateClippingRangeAttr(Gf.Vec2f(0.01, 20.0))
-    UsdGeom.Xformable(cam).AddTransformOp().Set(Gf.Matrix4d(m.T.tolist()))
+    x = UsdGeom.Xformable(cam)
+    ops = [o for o in x.GetOrderedXformOps() if o.GetOpType() == UsdGeom.XformOp.TypeTransform]
+    (ops[0] if ops else x.AddTransformOp()).Set(Gf.Matrix4d(m.T.tolist()))  # re-aim in place on later calls
     return path
 
 

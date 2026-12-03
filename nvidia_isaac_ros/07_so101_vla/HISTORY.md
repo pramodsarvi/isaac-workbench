@@ -5,7 +5,7 @@ stage or change of direction, and keep "Current process" up to date. Gotchas and
 Workbench-wide decisions: [../../HISTORY.md](../../HISTORY.md).
 
 ## Current process
-Stage 1 code written; CPU tests pass on the Mac. Next on the GPU box: `tools/import_urdf.py`, `tools/check_fk.py`.
+Stages 1-4 code written; CPU tests 8/8 on the Mac. Nothing has run in Isaac Sim. Next: HANDOFF steps 1-5.
 
 ## Decisions
 - **2026-12-03 Robot: SO-101** for the open-weights VLA project (user agreed): open hardware, LeRobot-native, the
@@ -26,7 +26,8 @@ Stage 1 code written; CPU tests pass on the Mac. Next on the GPU box: `tools/imp
 
 - **2026-12-03** `scene.py` (layout sampler, bowl, front + wrist cameras) and `expert.py` (6-joint scripted
   pick-and-place, tilts the approach when vertical is out of reach) written; CPU tests 8/8: grasp within 4 mm and bowl
-  within 2 cm on >= 57/60 random layouts. Still to write: sim_env, collect_demos, to_lerobot, VLA server + eval loop.
+  within 2 cm on >= 57/60 random layouts. Then sim_env, collect_demos, to_lerobot,
+  policy_server, evaluate (seeded protocol, Wilson CI), train.sh, eval.sh, check_camera written; none run yet.
 
 ## Known limits and open questions
 - Wrist camera orientation assumes the URDF link is a ROS optical frame (+z forward); jaw closing axis vs wrist_roll
