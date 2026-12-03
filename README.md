@@ -31,3 +31,5 @@ Each project has a `PROCESS.md` explaining how it works end to end (pipeline, st
 | 9 | [go2_locomotion](nvidia_isaac_ros/09_go2_locomotion/) | Unitree Go2 quadruped (open URDF): velocity-tracking walking policy with PPO on rough terrain, then waypoint following in a house (Isaac Sim 6.1 / Isaac Lab) |
 | 10 | [crazyflie_swarm](nvidia_isaac_ros/10_crazyflie_swarm/) | Bitcraze Crazyflie 2.1 (open hardware) quadrotors: cascaded PID hover and waypoints, then a 3-5 drone formation swarm with collision avoidance (Isaac Sim 6.1) |
 | 11 | [openarm_bimanual](nvidia_isaac_ros/11_openarm_bimanual/) | Enactic OpenArm 2.0 (open-source bimanual arms): two-arm tasks (hand-over, lift a box with both hands) with a scripted expert and VLA fine-tuning (Isaac Sim 6.1) |
+
+Real-world application roadmap: [docs/REAL_WORLD_PLAN.md](docs/REAL_WORLD_PLAN.md)
