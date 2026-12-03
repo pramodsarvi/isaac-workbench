@@ -1,10 +1,10 @@
-"""Convert data/raw/*/ep_*.npz into a LeRobot dataset in LeRobot SO-101 units (run with ../../.venv-models/bin/python).
+"""Convert data/raw/*/ep_*.npz into a LeRobot dataset in LeRobot SO-101 units (run with ../../.venv-vla/bin/python).
 
 State/action: radians -> contract.sim_to_lerobot (arm -100..100, gripper 0..100), names "<joint>.pos" as LeRobot's
 so101_follower. Cameras: camera1 = front, camera2 = wrist (smolvla_base keys; camera3 left empty via
 --policy.empty_cameras=1 at training time).
 
-  ../../.venv-models/bin/python tools/to_lerobot.py --raw data/raw --out data/lerobot/so101_taskA
+  ../../.venv-vla/bin/python tools/to_lerobot.py --raw data/raw --out data/lerobot/so101_taskA
 """
 import argparse
 import glob

@@ -1,12 +1,14 @@
-"""LeRobot policy server for SO-101 (runs in ../../.venv-models; Isaac Sim talks to it over localhost HTTP).
+"""LeRobot policy server for SO-101 (runs in ../../.venv-vla; Isaac Sim talks to it over localhost HTTP).
+One server for SmolVLA, pi0.5 and GR00T N1.7: all three load through LeRobot 0.7.0's policy factory and share
+predict_action, the saved pre/post-processors and the same two endpoints, so the evaluation is identical.
 
   POST /reset                                                   -> clear the action-chunk queue (episode start)
   POST /act {"front": b64 PNG, "wrist": b64 PNG, "state": [6], "task": "..."}   -> {"action": [6], "ms": ...}
 State and action are LeRobot SO-101 units (contract.py); the sim converts.
 
-  ../../.venv-models/bin/python src/so101_vla/policy_server.py --policy smolvla --checkpoint lerobot/smolvla_base
-  ../../.venv-models/bin/python src/so101_vla/policy_server.py --policy smolvla --checkpoint policies/active
-Stage 5 adds pi0.5 (openpi) and GR00T N1.6 behind the same two endpoints.
+  ../../.venv-vla/bin/python src/so101_vla/policy_server.py --policy smolvla --checkpoint lerobot/smolvla_base
+  ../../.venv-vla/bin/python src/so101_vla/policy_server.py --policy pi05 --checkpoint outputs/pi05_taskA/checkpoints/last/pretrained_model
+  ../../.venv-vla/bin/python src/so101_vla/policy_server.py --policy groot --checkpoint outputs/groot_taskA/checkpoints/last/pretrained_model
 """
 import argparse
 import base64
@@ -21,14 +23,13 @@ import torch
 from PIL import Image
 
 parser = argparse.ArgumentParser()
-parser.add_argument("--policy", default="smolvla", choices=["smolvla"])
+parser.add_argument("--policy", default="smolvla", choices=["smolvla", "pi05", "groot"])
 parser.add_argument("--checkpoint", required=True, help="local dir or Hub id (lerobot/smolvla_base = zero-shot)")
 parser.add_argument("--port", type=int, default=8770)
 parser.add_argument("--n-action-steps", type=int, default=None, help="actions executed per predicted chunk")
 args = parser.parse_args()
 
-from lerobot.policies.factory import make_pre_post_processors  # noqa: E402
-from lerobot.policies.smolvla.modeling_smolvla import SmolVLAPolicy  # noqa: E402
+from lerobot.policies.factory import get_policy_class, make_pre_post_processors  # noqa: E402
 
 try:  # moved between LeRobot releases; 02_roarm_m2s_pick uses the first path
     from lerobot.common.control_utils import predict_action
@@ -36,7 +37,7 @@ except ImportError:
     from lerobot.utils.control_utils import predict_action
 
 DEV = torch.device("cuda" if torch.cuda.is_available() else "cpu")
-policy = SmolVLAPolicy.from_pretrained(args.checkpoint).to(DEV).eval()
+policy = get_policy_class(args.policy).from_pretrained(args.checkpoint).to(DEV).eval()
 if args.n_action_steps:
     policy.config.n_action_steps = args.n_action_steps
 try:
@@ -66,8 +67,9 @@ class Handler(BaseHTTPRequestHandler):
             elif self.path == "/act":
                 t = time.time()
                 ours = {"observation.images.camera1": img(req["front"]), "observation.images.camera2": img(req["wrist"])}
-                # only real cameras: SmolVLA (LeRobot 0.7.0 prepare_images) masks absent image keys itself, up to the
-                # checkpoint's empty_cameras; a synthetic black frame would be attended to as a real view
+                # only real cameras: SmolVLA and pi0.5 (LeRobot 0.7.0) mask absent image keys themselves, up to the
+                # checkpoint's empty_cameras; a synthetic black frame would be attended to as a real view. A policy
+                # fine-tuned on our dataset expects exactly camera1 + camera2.
                 obs = {k: v for k, v in ours.items() if k in cams}
                 obs["observation.state"] = np.asarray(req["state"], np.float32)
                 a = predict_action(obs, policy, DEV, pre, post, use_amp=False, task=req["task"], robot_type="so101_follower")

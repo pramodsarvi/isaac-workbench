@@ -42,8 +42,15 @@ Stages 1-4 code written; CPU tests 8/8 on the Mac. Nothing has run in Isaac Sim.
     target - tau_g/k (sign verified by test). Recorded actions remain the intended joint angles.
 
 ## Decisions (later)
+- **2026-12-03 GR00T N1.7 instead of N1.6.** LeRobot 0.7.0 (our pinned version) supports only N1.7 (configuration_groot.py:
+  N1.5 removed, no N1.6). Rejected: NVIDIA's Isaac-GR00T repo for N1.6 (a second training/serving stack and data format).
+- **2026-12-03 Separate `.venv-vla`** with LeRobot extras smolvla+pi+groot, so the pi/groot dependencies can't change
+  02's `.venv-models` (Qwen2.5-VL demo), which can't be re-tested from the Mac.
 - **2026-12-03 Gravity feed-forward in the sim controller, not in the actions**, so datasets match what a stiff real
   servo is commanded with. Rejected: raising stiffness (diverges from LeIsaac's tuned gains).
+
+- **2026-12-03** pi0.5 and GR00T added next to SmolVLA: one policy server (LeRobot policy factory), `train.sh
+  POLICY=smolvla|pi05|groot` with the settings from LeRobot 0.7.0's pi05/groot docs, `.venv-vla` setup. Not run.
 
 ## Known limits and open questions
 - Wrist camera orientation assumes the URDF link is a ROS optical frame (+z forward); jaw closing axis vs wrist_roll

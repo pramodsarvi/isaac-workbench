@@ -1,0 +1,8 @@
+# VLA environment for 07_so101_vla (../../.venv-vla): SmolVLA, pi0.5 and GR00T N1.7 through LeRobot 0.7.0.
+# Same layering as the workbench .venv-models (on the Isaac conda env's CUDA torch), plus the pi and groot extras.
+# Kept separate so 02_roarm_m2s_pick's .venv-models (Qwen2.5-VL demo) is never changed by these extras.
+lerobot[smolvla,pi,groot,dataset,training]==0.7.0
+transformers==5.22.2
+accelerate==1.16.0
+datasets==5.2.0
+av==15.1.0
