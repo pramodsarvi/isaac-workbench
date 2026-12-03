@@ -1,3 +1,9 @@
+## UPDATE 2026-12-03: hardware will be the RoArm-M2-Pro
+Same geometry as the M2-S (checked against Waveshare firmware; see assets/robots/roarm_m2s/SOURCE.md). `ROARM_VARIANT`
+(default `m2pro`) sets masses/servo settings in `src/roarm/variants.py`. Untested in Isaac Sim: first thing on the GPU box,
+run `./run.sh --headless --seed 0` and check the `[roarm] variant RoArm-M2-Pro` line and that picks still succeed.
+Still missing for the real arm: a serial/WiFi JSON driver, real cameras, real demos.
+
 # HANDOFF — roarm_m2s_pick
 
 ## UPDATE 2026-12-02 (new machine: A100 80 GB, shared with other users' jobs): read this first

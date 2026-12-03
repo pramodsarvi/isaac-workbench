@@ -32,7 +32,7 @@ from PIL import Image  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "src"))
 from roarm import kinematics as K  # noqa: E402
-from roarm import perception, scene  # noqa: E402
+from roarm import perception, scene, variants  # noqa: E402
 
 LOGS = os.path.join(ROOT, "logs")
 os.makedirs(LOGS, exist_ok=True)
@@ -44,6 +44,8 @@ stage_utils.set_stage_up_axis("Z")
 stage_utils.set_stage_units(meters_per_unit=1.0)
 stage = stage_utils.get_current_stage()
 cube_paths = scene.build(stage, args.seed)
+VARIANT = variants.current()
+variants.scale_link_masses(stage, scene.ROBOT, variants.mass_ratio(VARIANT))
 
 if not args.headless:
     from isaacsim.core.utils.viewports import set_camera_view
@@ -70,9 +72,9 @@ app_utils.update_app(steps=2)
 
 arm = Articulation(scene.ROBOT)
 IDX = arm.get_dof_indices(K.DOF_NAMES)
-arm.set_dof_gains(stiffnesses=np.array([[60.0, 60.0, 60.0, 8.0]]), dampings=np.array([[3.0, 3.0, 3.0, 0.4]]),
-                  dof_indices=IDX)
-arm.set_dof_max_efforts(np.array([[3.0, 3.0, 3.0, 0.6]]), dof_indices=IDX)  # gentle claw
+arm.set_dof_gains(stiffnesses=np.array([VARIANT.stiffness]), dampings=np.array([VARIANT.damping]), dof_indices=IDX)
+arm.set_dof_max_efforts(np.array([VARIANT.max_effort]), dof_indices=IDX)  # gentle claw
+print(f"[roarm] variant {VARIANT.name} ({VARIANT.servo})", flush=True)
 cubes = {n: RigidPrim(p) for n, p in cube_paths.items()}
 
 frames, step_count = [], 0

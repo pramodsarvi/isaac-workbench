@@ -38,6 +38,12 @@ Next steps, in order:
 
 ## Timeline
 
+### 2026-12-03: target hardware is the RoArm-M2-Pro; same model, variant switch added
+The user plans to buy the **RoArm-M2-Pro**. Waveshare has no Pro-specific URDF; its one firmware for M2-S and M2-Pro uses
+link lengths that match our URDF (table in `assets/robots/roarm_m2s/SOURCE.md`), so **no re-import and no new demos**.
+Added `src/roarm/variants.py` (`ROARM_VARIANT`, default `m2pro`): masses x1.057 (873/826 g), same gains/efforts (ST3235
+torque unpublished). Used by `sim_env.py` and `run_sim.py`. Not yet run in Isaac Sim (written on the Mac).
+
 - **2026-12-02** Fresh A100 80 GB machine; rebuilt environments from the repo (`setup.sh --models`), downloaded Qwen2.5-VL-3B, `smolvla_base`, SmolVLM2.
 - **2026-12-02** roarm: stage-2 scripted pipeline re-verified (3/3 cubes). Collected and converted demos (278 eps, 31,145 frames).
 - **2026-12-02** roarm: interactive web control added (`run_vlm.py --interactive`, port 8780). First instruction ("put the red cube in the tray") succeeded.

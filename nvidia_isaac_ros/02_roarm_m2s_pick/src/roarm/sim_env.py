@@ -14,6 +14,7 @@ from pxr import UsdLux
 
 from roarm import kinematics as K
 from roarm import scene
+from roarm import variants
 
 PHYSICS_DT = 1.0 / 120.0
 FPS = 15                                  # observation / action rate of the dataset and the policy
@@ -37,6 +38,8 @@ class RoArmSim:
         stage_utils.set_stage_units(meters_per_unit=1.0)
         self.stage = stage_utils.get_current_stage()
         self.cube_paths = scene.build(self.stage, seed)
+        self.variant = variants.current()
+        variants.scale_link_masses(self.stage, scene.ROBOT, variants.mass_ratio(self.variant))
         scene.add_look_at_camera(self.stage, SCENE_CAM, eye=(0.40, -0.26, 0.30), target=(0.09, 0.05, 0.03), focal=15.0)
         if not headless:
             from isaacsim.core.utils.viewports import set_camera_view
@@ -61,9 +64,10 @@ class RoArmSim:
         app_utils.update_app(steps=2)
         self.arm = Articulation(scene.ROBOT)
         self.idx = self.arm.get_dof_indices(K.DOF_NAMES)
-        self.arm.set_dof_gains(stiffnesses=np.array([[60.0, 60.0, 60.0, 8.0]]),
-                               dampings=np.array([[3.0, 3.0, 3.0, 0.4]]), dof_indices=self.idx)
-        self.arm.set_dof_max_efforts(np.array([[3.0, 3.0, 3.0, 0.6]]), dof_indices=self.idx)
+        v = self.variant
+        self.arm.set_dof_gains(stiffnesses=np.array([v.stiffness]), dampings=np.array([v.damping]), dof_indices=self.idx)
+        self.arm.set_dof_max_efforts(np.array([v.max_effort]), dof_indices=self.idx)
+        print(f"[roarm] variant {v.name} ({v.servo}), link masses x{variants.mass_ratio(v):.3f}", flush=True)
         self.cubes = {n: RigidPrim(p) for n, p in self.cube_paths.items()}
         self.dome = UsdLux.DomeLight(self.stage.GetPrimAtPath("/World/Lights/Dome"))
         self.target = home_pose()
