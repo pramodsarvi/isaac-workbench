@@ -23,3 +23,4 @@ All projects live under [nvidia_isaac_ros/](nvidia_isaac_ros/), numbered in orde
 | 3 | [open_duck_mini_v2](nvidia_isaac_ros/03_open_duck_mini_v2/) | Open Duck Mini v2 (community, apirrone) biped with scripted tricks, ROS 2 hooks; GPU setup script (Isaac Sim 6.1) |
 | 4 | [navbot_en01](nvidia_isaac_ros/04_navbot_en01/) | NavBot-EN01 wheel-legged biped with the real four-bar leg linkage built from its CAD: balance and drive via RL (Isaac Sim 6.1) |
 | 5 | [microduck](nvidia_isaac_ros/05_microduck/) | Hugging Face / Pollen Robotics Microduck (15-servo biped) imported from its MJCF into Isaac Sim 6.1, ROS 2 hooks |
+| 6 | [nova_carter](nvidia_isaac_ros/06_nova_carter/) | NVIDIA Nova Carter in the warehouse: stereo cameras and lidars over ROS 2 for Isaac ROS perception (visual SLAM, nvblox, stereo depth) |
