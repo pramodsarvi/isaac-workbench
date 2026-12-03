@@ -8,8 +8,9 @@ from .ppo import ActorCritic, Normalizer, Policy, PPOCfg, ppo_update, gae
 
 
 def train(env, obs_dim, act_dim, root, run, iters=1000, horizon=24, lr=None, seed=0, resume=False,
-          save_every=25, log_every=10, hooks=None, max_minutes=0, critic_dim=None, ppo: PPOCfg | None = None):
-    """Returns best mean episode return. Writes <root>/logs/<run>/{state,best}.pt and <root>/policies/policy.pt."""
+          save_every=25, log_every=10, hooks=None, max_minutes=0, critic_dim=None, ppo: PPOCfg | None = None, smooth=1):
+    """smooth=N: pick best.pt by the mean of the last N finished-episode returns (1 = single iteration, the old behaviour).
+    Returns best mean episode return. Writes <root>/logs/<run>/{state,best}.pt and <root>/policies/policy.pt."""
     cfg = ppo or PPOCfg()
     if lr is not None: cfg.lr = lr
     torch.manual_seed(seed); dev = env.device
@@ -19,6 +20,7 @@ def train(env, obs_dim, act_dim, root, run, iters=1000, horizon=24, lr=None, see
     logdir = os.path.join(root, "logs", run); os.makedirs(logdir, exist_ok=True)
     state_path, best_path = os.path.join(logdir, "state.pt"), os.path.join(logdir, "best.pt")
     start, best = 0, -1e9
+    recent = []
 
     def load(path, with_opt=True):
         ck = torch.load(path, map_location=dev)
@@ -95,7 +97,10 @@ def train(env, obs_dim, act_dim, root, run, iters=1000, horizon=24, lr=None, see
             for g in opt.param_groups: g["lr"] *= 0.5
             obs, cob = split(env.reset()[0]); ep_ret.zero_(); continue
         mr = torch.cat(fin_rets).mean().item() if fin_rets else float("nan")
-        if mr == mr and mr > best: best = mr; save(best_path, it)
+        if mr == mr:
+            recent.append(mr); recent = recent[-smooth:]
+            sm = sum(recent) / len(recent)
+            if len(recent) >= min(smooth, 5) and sm > best: best = sm; save(best_path, it)
         if hooks: hooks(it, mr, falls)
         if it % log_every == 0:
             extra = ""

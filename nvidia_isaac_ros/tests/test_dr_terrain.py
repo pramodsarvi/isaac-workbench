@@ -35,3 +35,13 @@ speed = torch.tensor([0.2, 0.2, 0.2, 0.0, 0.2]); dist = torch.tensor([1.6, 0.5, 
 up, down = curriculum_moves(dist, speed, episode_s=15.0, tile=4.0)      # expected = min(3.0, 2.0) = 2.0
 assert up.tolist() == [True, False, False, False, True] and down.tolist() == [False, False, True, False, False], (up, down)
 print("DR/TERRAIN TESTS OK")
+
+
+def test_curriculum_moves_path():
+    import torch
+    from locorl.terrain import curriculum_moves_path as f
+    path = torch.tensor([3.0, 0.2, 0.0, 3.0, 0.0]); cmd = torch.tensor([0.2, 0.2, 0.0, 0.2, 0.0])
+    surv = torch.tensor([1, 1, 1, 0, 0], dtype=torch.bool); fell = torch.tensor([0, 0, 0, 1, 1], dtype=torch.bool)
+    up, down = f(path, cmd, 20.0, surv, fell)
+    assert up.tolist() == [True, False, True, False, False]       # tracked / too slow / standing and survived / fell / fell
+    assert down.tolist() == [False, True, False, True, True]
