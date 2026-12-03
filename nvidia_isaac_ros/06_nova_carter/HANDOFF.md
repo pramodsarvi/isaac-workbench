@@ -22,5 +22,7 @@ State on 2026-12-03. Read `HISTORY.md` and `README.md` too. Update this before y
   `image_rect_color`. Our launch remaps (`image:=` argument).
 - The sensor render products ship disabled (or partly enabled); `sensors.apply()` sets every gate explicitly.
 - `publish_without_verification` is on so topics publish before a subscriber exists.
-- The sim publishes odom->base_link; keep cuVSLAM `publish_odom_tf:=False` to avoid two TF parents.
+- **Assumed, check `tf` column of logs/topics.md:** the asset publishes odom->base_link from wheel odometry. If so keep
+  cuVSLAM `publish_odom_tf:=False` (param `publish_odom_to_base_tf`, verified in visual_slam_node.cpp); if not, set True.
+- Bridge ROS distro follows the host Ubuntu (22->humble, 24->jazzy); Isaac ROS 5.x containers are jazzy. RMW default fastrtps.
 - Isaac Sim and the Isaac ROS container must share `ROS_DOMAIN_ID` and RMW (run the container with `--net host`).

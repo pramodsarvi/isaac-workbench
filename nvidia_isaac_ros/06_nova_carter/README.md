@@ -23,6 +23,8 @@ ros2 topic hz /front_stereo_camera/left/image_raw
 ros2 launch ros/carter_vslam.launch.py           # image:=image_rect_color if topics.md says so
 ros2 launch nvblox_examples_bringup isaac_sim_example.launch.py navigation:=False   # with --profile nvblox
 ```
+`logs/topics.md` also shows whether each publisher is enabled, its data type and TF frames.
+Scenes also include `perceptor` (`perceptor_navigation.usd`, the Isaac Perceptor sample).
 Profiles (`src/nova_carter/sensors.py`): `vslam` front stereo + camera_info, `nvblox` front/left/right stereo,
 `lidar` 2D RPLidars + XT-32, `all`. Scenes: `navigation` (ROS 2 sample warehouse, default) or `warehouse`.
 Teleop instead of `--drive`: `ros2 run teleop_twist_keyboard teleop_twist_keyboard`.

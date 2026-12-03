@@ -16,8 +16,9 @@ import time
 
 parser = argparse.ArgumentParser()
 parser.add_argument("--headless", action="store_true")
-parser.add_argument("--scene", choices=["navigation", "warehouse"], default="navigation",
+parser.add_argument("--scene", choices=["navigation", "perceptor", "warehouse"], default="navigation",
                     help="navigation: Isaac/Samples/ROS2/Scenario/carter_warehouse_navigation.usd (robot included); "
+                         "perceptor: Isaac/Samples/ROS2/Scenario/perceptor_navigation.usd (Isaac Perceptor sample); "
                          "warehouse: Simple_Warehouse/full_warehouse.usd + Nova_Carter_ROS.usd added")
 parser.add_argument("--profile", choices=["vslam", "nvblox", "lidar", "all"], default="vslam")
 parser.add_argument("--drive", choices=["none", "circle", "spin"], default="none",
@@ -45,6 +46,7 @@ from nova_carter import sensors  # noqa: E402
 DT = 1.0 / 60.0
 ROBOT = "/World/Nova_Carter_ROS"
 SCENES = {"navigation": "/Isaac/Samples/ROS2/Scenario/carter_warehouse_navigation.usd",
+          "perceptor": "/Isaac/Samples/ROS2/Scenario/perceptor_navigation.usd",  # isaacsim.ros2.examples ros_samples.py
           "warehouse": "/Isaac/Environments/Simple_Warehouse/full_warehouse.usd"}
 ROBOT_USD = "/Isaac/Samples/ROS2/Robots/Nova_Carter_ROS.usd"
 
@@ -90,13 +92,13 @@ with open(os.path.join(ROOT, "logs", "topics.json"), "w") as f:
     json.dump({"scene": args.scene, "profile": args.profile, "enabled": on, "missing": bad, "publishers": topics}, f,
               indent=1)
 with open(os.path.join(ROOT, "logs", "topics.md"), "w") as f:
-    f.write("| topic | type | frame | node |\n|---|---|---|---|\n")
+    f.write("| topic | publishes | data | frame | tf | node |\n|---|---|---|---|---|---|\n")
     for r in topics:
-        f.write(f"| {(r['namespace'] + '/' if r['namespace'] else '')}{r['topic']} | {r['type']} | {r['frame']} | "
-                f"{r['node'].replace(ROBOT, '')} |\n")
+        f.write(f"| {(r['namespace'] + '/' if r['namespace'] else '')}{r['topic']} | {r['enabled']} | {r['data']} | "
+                f"{r['frame']} | {r['tf']} | {r['node'].replace(ROBOT, '')} |\n")
 print(f"[carter] {len(topics)} ROS 2 nodes with topics -> logs/topics.md", flush=True)
 for r in topics:
-    print(f"   {r['topic']:<45} {r['type']:<32} {r['frame']}", flush=True)
+    print(f"   {str(r['enabled']):<5} {r['topic']:<42} {r['type']:<30} {r['data'] or r['tf'] or r['frame']}", flush=True)
 if args.list_topics:
     app.close()
     sys.exit(1 if bad else 0)

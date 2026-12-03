@@ -67,7 +67,8 @@ def apply(robot_path, profile):
 
 def discover_topics(stage, robot_path):
     """Read topic names straight from the ROS 2 nodes in the robot's graphs (what Isaac ROS must remap to).
-    -> list of {node, type, topic, frame} sorted by topic."""
+    Also records the publisher's data type (rgb/depth/camera_info...), TF frame ids, and whether the graph's render
+    product is enabled, i.e. whether it will actually publish. -> list of dicts sorted by topic."""
     from pxr import Usd
 
     rows = []
@@ -79,8 +80,24 @@ def discover_topics(stage, robot_path):
         frame = prim.GetAttribute("inputs:frameId")
         if not topic.IsValid():
             continue
-        ns = prim.GetAttribute("inputs:nodeNamespace")
+        get = lambda n: (prim.GetAttribute(n).Get() if prim.GetAttribute(n).IsValid() else "")
         rows.append({"node": str(prim.GetPath()), "type": str(t.Get()).split(".")[-1],
-                     "namespace": ns.Get() if ns.IsValid() else "",
-                     "topic": topic.Get(), "frame": frame.Get() if frame.IsValid() else ""})
+                     "namespace": get("inputs:nodeNamespace"), "topic": topic.Get(),
+                     "frame": frame.Get() if frame.IsValid() else "", "data": get("inputs:type"),
+                     "tf": f"{get('inputs:parentFrameId')}->{get('inputs:childFrameId')}".strip("->"),
+                     "enabled": _graph_enabled(prim)})
     return sorted(rows, key=lambda r: (r["namespace"] or "", r["topic"] or ""))
+
+
+def _graph_enabled(prim):
+    """True/False from the render-product node in the same graph; "n/a" for graphs without one (tf, odom, clock)."""
+    for sib in prim.GetParent().GetChildren():
+        t = sib.GetAttribute("node:type")
+        if t.IsValid() and "RenderProduct" in str(t.Get()):
+            try:  # OmniGraph holds the live value set by apply(); the USD attribute may lag behind it
+                import omni.graph.core as og
+                return bool(og.Controller.attribute(f"{sib.GetPath()}.inputs:enabled").get())
+            except Exception:
+                e = sib.GetAttribute("inputs:enabled")
+                return bool(e.Get()) if e.IsValid() else "n/a"
+    return "n/a"
