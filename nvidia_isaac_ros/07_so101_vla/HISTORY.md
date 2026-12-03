@@ -29,6 +29,22 @@ Stages 1-4 code written; CPU tests 8/8 on the Mac. Nothing has run in Isaac Sim.
   within 2 cm on >= 57/60 random layouts. Then sim_env, collect_demos, to_lerobot,
   policy_server, evaluate (seeded protocol, Wilson CI), train.sh, eval.sh, check_camera written; none run yet.
 
+- **2026-12-03** Review fixes, all checked on CPU (tests 9/9):
+  - Expert pre-solves descent + lift per approach pitch and rejects any with >8 deg/step jumps (an IK drift at the
+    wrist's 95 deg limit had caused an 84 deg shoulder jump); wrist roll is pinned inside the IK (the tool point is
+    ~8 mm off the roll axis). Now 60/60 layouts: grasp and bowl error < 0.1 mm, carry >= 10 cm, max step 4.3 deg.
+  - Targets use the tighter of the URDF and LeIsaac limits (`contract.joint_limits`); reset pose clipped.
+  - Bowl: static colliders authored at the layout position, moved with standard xform ops, pose checked each reset.
+  - Policy server sends only the two real cameras: LeRobot 0.7.0 SmolVLA masks absent cameras itself ("never synthesize
+    unmasked cameras"). SO-101 follower names/units re-checked against LeRobot 0.7.0 `so_follower.py`: match.
+  - train.sh = 02's train_headless.sh (4000 steps, ckpt every 500, resume, decoder-patch preflight).
+  - Gravity: at stiffness 17.8 the URDF masses sag shoulder/elbow ~1 deg, up to 11 mm at the tool; sim_env drives
+    target - tau_g/k (sign verified by test). Recorded actions remain the intended joint angles.
+
+## Decisions (later)
+- **2026-12-03 Gravity feed-forward in the sim controller, not in the actions**, so datasets match what a stiff real
+  servo is commanded with. Rejected: raising stiffness (diverges from LeIsaac's tuned gains).
+
 ## Known limits and open questions
 - Wrist camera orientation assumes the URDF link is a ROS optical frame (+z forward); jaw closing axis vs wrist_roll
   (`expert.JAW_ROLL_OFFSET`) unverified.

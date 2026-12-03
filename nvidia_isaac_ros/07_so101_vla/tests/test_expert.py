@@ -11,11 +11,11 @@ from so101_vla import kinematics as K  # noqa: E402
 from so101_vla import scene as S  # noqa: E402
 
 
+MAX_STEP = np.radians(8.0)   # per 1/30 s control step: ~240 deg/s, well under the STS3215's top speed
+
+
 def _lims():
-    c = K.arm()
-    lo = np.r_[[c.limits[n][0] for n in K.ARM], np.radians(-10)]
-    hi = np.r_[[c.limits[n][1] for n in K.ARM], np.radians(100)]
-    return lo, hi
+    return C.joint_limits()   # tighter of URDF and LeIsaac: the sim clamps to it, LeRobot units map it without clipping
 
 
 def test_layouts_are_separated_and_in_reach():
@@ -38,14 +38,22 @@ def test_expert_reaches_grasp_and_bowl_on_many_layouts():
         traj = np.array(list(E.plan(C.REST, p, yaw, L["bowl"], rng=rng)))
         assert np.isfinite(traj).all() and traj.shape[1] == 6
         assert (traj >= lo - 1e-6).all() and (traj <= hi + 1e-6).all()
+        steps = np.abs(np.diff(np.vstack([C.REST, traj]), axis=0)).max(0)
+        assert (steps[:5] < MAX_STEP).all(), f"ep {ep}: joint jump {np.degrees(steps).round(1)} deg/step"
         tips = np.array([K.fk(q[:5])[:3, 3] for q in traj])
         closing = np.where(np.diff((traj[:, 5] < 0).astype(int)) == 1)[0]
         g = tips[closing[0]] if len(closing) else tips[np.argmin(tips[:, 2])]
         grasp_err = np.linalg.norm(g[:2] - p)
         release = tips[np.where(np.diff((traj[:, 5] > 0.5).astype(int)) == 1)[0][-1]]
         bowl_err = np.linalg.norm(release[:2] - L["bowl"])
-        if grasp_err > 4e-3 or bowl_err > 0.02 or tips[:, 2].min() < 0.0:
-            bad.append((ep, round(grasp_err, 4), round(bowl_err, 4), round(tips[:, 2].min(), 4)))
+        # carry: from the end of the lift (first step at lift height after closing) to the release, the held cube
+        # (tool point ~ cube centre) must clear the other cubes (3 cm) and the bowl wall (3 cm): >= 5 cm
+        rel_i = np.where(np.diff((traj[:, 5] > 0.5).astype(int)) == 1)[0][-1]
+        after = np.arange(len(traj)) > closing[0]
+        lifted = np.where(after & (tips[:, 2] >= E.GRASP_Z + E.LIFT - 2e-3))[0]
+        carry_min = tips[lifted[0]:rel_i + 1, 2].min() if len(lifted) else 0.0
+        if grasp_err > 4e-3 or bowl_err > 0.02 or tips[:, 2].min() < 0.0 or carry_min < 0.05:
+            bad.append((ep, round(grasp_err, 4), round(bowl_err, 4), round(tips[:, 2].min(), 4), round(carry_min, 3)))
     assert len(bad) <= 3, bad   # a few far-corner layouts may need the tilted approach to be tuned
 
 

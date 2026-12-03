@@ -7,7 +7,7 @@ State on 2026-12-03. Read `HISTORY.md` and `README.md` too. Update this before y
 |---|---|---|
 | 1. Import + FK | scripts written, **not run** | `tools/import_urdf.py`, `tools/check_fk.py` |
 | Contract + kinematics | done, CPU-tested | `python -m pytest tests` 5/5 |
-| 2-4 code | written, **not run**: sim_env, collect_demos, to_lerobot, policy_server, evaluate, train.sh, eval.sh | expert CPU-tested 57+/60 layouts |
+| 2-4 code | written, reviewed, **not run**: sim_env, collect_demos, to_lerobot, policy_server, evaluate, train.sh, eval.sh | expert CPU-tested 57+/60 layouts |
 | 5-7 | not started | README stages |
 
 ## Next steps, in order (GPU box)
@@ -15,7 +15,9 @@ State on 2026-12-03. Read `HISTORY.md` and `README.md` too. Update this before y
 2. `python tools/check_fk.py` -> expect < 2 mm. Check which tool axis points along the jaws; adjust `ik(pitch=...)`.
 3. `./run.sh tools/check_camera.py`: look at logs/check_camera_*.png. Fix `scene.add_wrist_camera` rotation if needed.
 4. `./run.sh --episodes 5` (GUI) then `evaluate.py --policy expert`: if grasps miss, tune in this order:
-   `expert.JAW_ROLL_OFFSET` (jaws closing on edges, try pi/2), `GRASP_Z`, `GRIPPER_CLOSED`/`sim_env.GRIPPER_EFFORT`.
+   a. sag: compare `sim.q()` with `sim.target` while holding a pose; if they differ by > 0.3 deg the drive units differ
+      from Isaac Lab's (N*m/rad) and `sim_env.GRAVITY_FF`/`STIFFNESS` need adjusting;
+   b. `expert.JAW_ROLL_OFFSET` (jaws closing on edges: try pi/2); c. `GRASP_Z`; d. `GRIPPER_CLOSED`/`GRIPPER_EFFORT`.
 5. Demos -> to_lerobot -> `./train.sh start` -> `./eval.sh` (README "Run"). Record each result in the README table.
 6. Push after each stage: `../../tools/push_stage.sh . "07_so101_vla: ..."`.
 

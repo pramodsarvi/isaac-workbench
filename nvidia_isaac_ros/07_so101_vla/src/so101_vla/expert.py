@@ -20,13 +20,40 @@ def _smooth(n):
     return [0.5 - 0.5 * np.cos(np.pi * (i + 1) / n) for i in range(max(n, 1))]
 
 
-def solve(pos, q0, tol=3e-3):
-    """5 arm joints with the tool as close to vertical as reach allows. -> (q5, err, pitch used)."""
-    for pitch in TILTS:
-        q, e = K.ik(pos, q0=q0, pitch=pitch)
+def _lim5(roll=None):
+    """Arm limits; roll pins wrist_roll (lo = hi) so IK solves the other 4 joints around the chosen jaw angle."""
+    lo, hi = C.joint_limits()
+    lo, hi = lo[:5].copy(), hi[:5].copy()
+    if roll is not None:
+        lo[4] = hi[4] = roll
+    return lo, hi
+
+
+def solve(pos, q0, tol=3e-3, pitch=None, roll=None):
+    """5 arm joints with the tool as close to vertical as reach allows (or at the given pitch). -> (q5, err, pitch)."""
+    lo, hi = _lim5(roll)
+    for p in ((pitch,) if pitch is not None else TILTS):
+        q, e = K.ik(pos, q0=q0, pitch=p, lo=lo, hi=hi)
         if e < tol:
-            return q, e, pitch
-    return q, e, pitch
+            return q, e, p
+    return q, e, p
+
+
+MAX_STEP = np.radians(8.0)   # largest joint change allowed per control step on a pre-solved Cartesian line
+
+
+def chain(points, q_seed, pitch, tol=3e-3, roll=None):
+    """IK along consecutive points, each seeded with the previous solution. -> (list of q5, ok). ok means every point
+    is within tol AND no joint moves more than MAX_STEP between neighbours (no branch flips, no limit-induced drift)."""
+    lo, hi = _lim5(roll)
+    qs, q, ok = [], np.asarray(q_seed, float), True
+    for pt in points:
+        q_new, e = K.ik(pt, q0=q, pitch=pitch, lo=lo, hi=hi)
+        if e > tol or np.abs(q_new - q).max() > MAX_STEP and qs:
+            ok = False
+        qs.append(q_new)
+        q = q_new
+    return qs, ok
 
 
 def roll_for(q5, cube_yaw):
@@ -43,10 +70,11 @@ def plan(q_start, cube_xy, cube_yaw, bowl_xy, fps=C.FPS, rng=None):
     q = np.asarray(q_start, float).copy()
     seed = np.array([np.arctan2(cube_xy[1], cube_xy[0]), 0.0, 0.3, 1.2, 0.0])
 
-    def pose(p, g, q_seed, roll):
-        q5, _, _ = solve(p, q_seed)
-        q5[4] = roll
-        return np.r_[q5, g]
+    lo, hi = C.joint_limits()
+
+    def pose(p, g, q_seed, roll, pitch=None):
+        q5, _, _ = solve(p, q_seed, pitch=pitch, roll=roll)
+        return np.clip(np.r_[q5, g], lo, hi)
 
     def joint_move(q_to, steps):
         nonlocal q
@@ -55,24 +83,43 @@ def plan(q_start, cube_xy, cube_yaw, bowl_xy, fps=C.FPS, rng=None):
             q = q_from + s * (q_to - q_from)
             yield q.astype(np.float32)
 
-    def line(p_from, p_to, g, steps, roll):
+    def play(qs5, g, roll):
         nonlocal q
-        for s in _smooth(steps):
-            q = pose(p_from + s * (p_to - p_from), g, q[:5], roll)
+        for q5 in qs5:
+            q = np.clip(np.r_[q5, g], lo, hi)
             yield q.astype(np.float32)
 
     grasp = np.array([cube_xy[0], cube_xy[1], GRASP_Z])
-    q_above = pose(grasp + [0, 0, ABOVE], GRIPPER_OPEN, seed, 0.0)
-    roll = roll_for(q_above, cube_yaw)
-    q_above[4] = roll
+    n_down, n_close, n_hold, n_lift = n(0.8, 1.0), n(0.4, 0.5), n(0.3, 0.4), n(0.6, 0.8)
+    down = [grasp + [0, 0, ABOVE * (1 - s)] for s in _smooth(n_down)]
+    up = [grasp + [0, 0, LIFT * s] for s in _smooth(n_lift)]
+    roll = roll_for(seed, cube_yaw)   # jaw angle from the cube's yaw relative to the arm heading; pinned in every IK
+    seed[4] = roll
+    # pre-solve the vertical descent and lift for each pitch; take the most vertical one that is clean end to end
+    for pitch in TILTS:
+        q_above5, e, _ = solve(grasp + [0, 0, ABOVE], seed, pitch=pitch, roll=roll)
+        if e > 3e-3:
+            continue
+        qs_down, ok1 = chain(down, q_above5, pitch, roll=roll)
+        qs_up, ok2 = chain(up, qs_down[-1], pitch, roll=roll)
+        if ok1 and ok2:
+            break
+    else:  # nothing clean: move in joint space between the endpoint solutions (smooth, slightly curved path)
+        pitch = TILTS[-1]
+        q_above5, _, _ = solve(grasp + [0, 0, ABOVE], seed, roll=roll)
+        q_grasp5, _, _ = solve(grasp, q_above5, roll=roll)
+        q_lift5, _, _ = solve(grasp + [0, 0, LIFT], q_grasp5, roll=roll)
+        qs_down = [q_above5 + s * (q_grasp5 - q_above5) for s in _smooth(n_down)]
+        qs_up = [q_grasp5 + s * (q_lift5 - q_grasp5) for s in _smooth(n_lift)]
+    q_above = np.clip(np.r_[q_above5, GRIPPER_OPEN], lo, hi)
     yield from joint_move(q_above, n(1.2, 1.6))                                   # 1. over the cube, jaws open
-    yield from line(grasp + [0, 0, ABOVE], grasp, GRIPPER_OPEN, n(0.8, 1.0), roll)  # 2. straight down
+    yield from play(qs_down, GRIPPER_OPEN, roll)                                  # 2. straight down
     closed = q.copy()
     closed[5] = GRIPPER_CLOSED
-    yield from joint_move(closed, n(0.4, 0.5))                                    # 3. close
-    for _ in range(n(0.3, 0.4)):
+    yield from joint_move(closed, n_close)                                        # 3. close
+    for _ in range(n_hold):
         yield closed.astype(np.float32)
-    yield from line(grasp, grasp + [0, 0, LIFT], GRIPPER_CLOSED, n(0.6, 0.8), roll)  # 4. lift
+    yield from play(qs_up, GRIPPER_CLOSED, roll)                                  # 4. lift
     drop = np.array([bowl_xy[0], bowl_xy[1], CARRY_Z])
     q_drop = pose(drop, GRIPPER_CLOSED, q[:5], q[4])
     yield from joint_move(q_drop, n(1.2, 1.6))                                    # 5. carry over the bowl
@@ -81,4 +128,4 @@ def plan(q_start, cube_xy, cube_yaw, bowl_xy, fps=C.FPS, rng=None):
     yield from joint_move(opened, n(0.3, 0.4))                                    # 6. release
     for _ in range(n(0.3, 0.4)):
         yield opened.astype(np.float32)
-    yield from joint_move(C.REST.astype(float), n(1.2, 1.5))                      # 7. back to rest
+    yield from joint_move(np.clip(C.REST, lo, hi), n(1.2, 1.5))                      # 7. back to rest

@@ -46,7 +46,6 @@ except Exception as ex:
     raise SystemExit(f"{args.checkpoint} has no saved pre/post-processor ({ex}). For a zero-shot run of a base model, "
                      "build one from the dataset stats: see README 'Zero-shot baselines'.")
 cams = [k for k in policy.config.input_features if k.startswith("observation.images.")]
-blank = np.zeros((256, 256, 3), np.uint8)
 lock = Lock()
 
 
@@ -67,7 +66,9 @@ class Handler(BaseHTTPRequestHandler):
             elif self.path == "/act":
                 t = time.time()
                 ours = {"observation.images.camera1": img(req["front"]), "observation.images.camera2": img(req["wrist"])}
-                obs = {k: ours.get(k, blank) for k in cams}          # camera3 (if the policy has it) stays black
+                # only real cameras: SmolVLA (LeRobot 0.7.0 prepare_images) masks absent image keys itself, up to the
+                # checkpoint's empty_cameras; a synthetic black frame would be attended to as a real view
+                obs = {k: v for k, v in ours.items() if k in cams}
                 obs["observation.state"] = np.asarray(req["state"], np.float32)
                 a = predict_action(obs, policy, DEV, pre, post, use_amp=False, task=req["task"], robot_type="so101_follower")
                 body = {"action": a.squeeze().cpu().numpy().astype(float).tolist(), "ms": 1000 * (time.time() - t)}

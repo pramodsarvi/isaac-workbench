@@ -12,12 +12,16 @@ from isaacsim.core.simulation_manager import SimulationManager
 from pxr import UsdLux
 
 from so101_vla import contract as C
+from so101_vla import kinematics as K
 from so101_vla import scene as S
 
 PHYSICS_DT = 1.0 / 120.0
 SUBSTEPS = int(round(1.0 / (C.FPS * PHYSICS_DT)))   # 4 physics steps per 30 Hz control step
 STIFFNESS, DAMPING, MAX_EFFORT = 17.8, 0.60, 10.0    # LeIsaac SO-101 STS3215 actuator cfg (Isaac Lab units: N*m/rad)
 GRIPPER_EFFORT = 2.0                                  # gentler squeeze so 15 g cubes are not launched
+GRAVITY_FF = True   # with stiffness 17.8 the arm sags ~1 deg at shoulder/elbow (up to 11 mm at the tool, estimated from the
+                    # URDF masses); a real STS3215 holds position, so pre-compensate the drive target by tau_g/k. Actions stay the
+                    # intended joint angles (what a real arm is commanded with).
 
 
 class SO101Sim:
@@ -51,7 +55,7 @@ class SO101Sim:
                                dof_indices=self.idx)
         self.arm.set_dof_max_efforts(np.array([[MAX_EFFORT] * 5 + [GRIPPER_EFFORT]]), dof_indices=self.idx)
         self.cubes = {n: RigidPrim(p) for n, p in self.cube_paths.items()}
-        self.bowl = XformPrim("/World/Bowl")
+        self.bowl = XformPrim("/World/Bowl", reset_xform_op_properties=True)  # standard ops so set_world_poses works
         self.dome = UsdLux.DomeLight(self.stage.GetPrimAtPath("/World/Lights/Dome"))
         self.front = XformPrim(S.FRONT_CAM)
         self.target = C.REST.astype(np.float32).copy()
@@ -61,10 +65,13 @@ class SO101Sim:
         return self.arm.get_dof_positions(dof_indices=self.idx).numpy()[0].astype(np.float32)
 
     def set_target(self, q):
-        lo = np.radians([C.SIM_LIMITS_DEG[j][0] for j in C.JOINTS])
-        hi = np.radians([C.SIM_LIMITS_DEG[j][1] for j in C.JOINTS])
+        lo, hi = C.joint_limits()
         self.target = np.clip(np.asarray(q, np.float32), lo, hi)
-        self.arm.set_dof_position_targets(self.target[None], dof_indices=self.idx)
+        drive = self.target.copy()
+        if GRAVITY_FF:
+            # equilibrium of k*(drive - q) + tau_g = 0 is q = drive + tau_g/k, so command drive = target - tau_g/k
+            drive[:5] -= (K.gravity_torques(self.target[:5].astype(float)) / STIFFNESS).astype(np.float32)
+        self.arm.set_dof_position_targets(drive[None], dof_indices=self.idx)
 
     def control_step(self, q_target=None):
         """Apply/hold a joint target for one 1/30 s period; cameras render the final substep."""
@@ -110,8 +117,12 @@ class SO101Sim:
             cube.set_velocities(linear_velocities=np.zeros((1, 3)), angular_velocities=np.zeros((1, 3)))
         b = self.layout["bowl"]
         self.bowl.set_world_poses(positions=np.array([[b[0], b[1], 0.0]]))
+        got = self.bowl.get_world_poses()[0].numpy()[0][:2]
+        if np.linalg.norm(got - b) > 1e-3:   # success is scored against layout["bowl"]; they must agree
+            raise RuntimeError(f"bowl did not move: prim at {got.round(3)}, layout {np.round(b, 3)}")
         self._randomise()
-        q0 = (C.REST + np.r_[self.rng.normal(0, 0.03, 5), 0.0]).astype(np.float32)
+        lo, hi = C.joint_limits()
+        q0 = np.clip(C.REST + np.r_[self.rng.normal(0, 0.03, 5), 0.0], lo, hi).astype(np.float32)  # REST sits on 3 limits
         self.arm.set_dof_positions(q0[None], dof_indices=self.idx)
         self.arm.set_dof_velocities(np.zeros((1, 6)), dof_indices=self.idx)
         self.set_target(q0)

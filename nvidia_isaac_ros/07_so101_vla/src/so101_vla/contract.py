@@ -44,3 +44,14 @@ def lerobot_to_sim(u):
 REST_DEG = {"shoulder_pan": 0.0, "shoulder_lift": -100.0, "elbow_flex": 90.0, "wrist_flex": 50.0, "wrist_roll": 0.0,
             "gripper": -10.0}  # LeIsaac SO101_FOLLOWER_REST_POSE_RANGE centres: folded rest pose
 REST = np.radians([REST_DEG[j] for j in JOINTS])
+
+
+def joint_limits():
+    """(lo, hi) in rad, 6 joints: the tighter of the URDF and LeIsaac tables, so every target survives the sim's clamp
+    and maps into LeRobot's range without clipping."""
+    from so101_vla import kinematics as K
+    c = K.arm()
+    urdf = {n: c.limits[n] for n in K.ARM} | {"gripper": (np.radians(-10.0), np.radians(100.0))}
+    lo = np.array([max(urdf[j][0], np.radians(SIM_LIMITS_DEG[j][0])) for j in JOINTS])
+    hi = np.array([min(urdf[j][1], np.radians(SIM_LIMITS_DEG[j][1])) for j in JOINTS])
+    return lo, hi

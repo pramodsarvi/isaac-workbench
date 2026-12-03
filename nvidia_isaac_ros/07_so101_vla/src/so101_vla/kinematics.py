@@ -81,12 +81,12 @@ def fk(q5):
     return arm().fk(q5)
 
 
-def ik(pos, q0=None, pitch=None, iters=200, tol=1e-4):
+def ik(pos, q0=None, pitch=None, iters=200, tol=1e-4, lo=None, hi=None):
     """Joint angles (5, rad) putting the tool point at pos (m, base frame). pitch: desired angle (rad) of the tool
     z-axis below horizontal (pi/2 = pointing straight down), None = position only. Returns (q, position error m)."""
     c = arm()
-    lo = np.array([c.limits[n][0] for n in ARM])
-    hi = np.array([c.limits[n][1] for n in ARM])
+    lo = np.array([c.limits[n][0] for n in ARM]) if lo is None else np.asarray(lo, float)
+    hi = np.array([c.limits[n][1] for n in ARM]) if hi is None else np.asarray(hi, float)
     q = np.clip(np.zeros(5) if q0 is None else np.asarray(q0, float).copy(), lo, hi)
     pos = np.asarray(pos, float)
 
@@ -110,3 +110,48 @@ def ik(pos, q0=None, pitch=None, iters=200, tol=1e-4):
         lam = 1e-3
         q = np.clip(q + J.T @ np.linalg.solve(J @ J.T + lam * np.eye(len(e)), e), lo, hi)
     return q, float(np.linalg.norm(pos - c.fk(q)[:3, 3]))
+
+
+# ---------------------------------------------------------------- gravity
+_GRAV = None
+
+
+def _gravity_model():
+    """Per link with mass: (mass, COM in link frame, Chain to that link). Built once from the URDF inertials."""
+    global _GRAV
+    if _GRAV is None:
+        root = ET.parse(URDF).getroot()
+        _GRAV = []
+        for link in root.findall("link"):
+            i = link.find("inertial")
+            if i is None or link.get("name") == arm().base:
+                continue
+            o = i.find("origin")
+            com = np.array([float(v) for v in (o.get("xyz") if o is not None else "0 0 0").split()])
+            ch = Chain(tip=link.get("name"))
+            if ch.base == arm().base:
+                _GRAV.append((float(i.find("mass").get("value")), com, ch))
+    return _GRAV
+
+
+def gravity_torques(q5, payload=0.0, g=9.81):
+    """Static gravity torque (N*m) on each of the 5 arm joints at q5, plus an optional payload at the tool point.
+    A position drive of stiffness k sags by tau/k rad; sim_env adds that to its targets (feed-forward)."""
+    q = dict(zip(ARM, q5))
+    c = arm()
+    T, axes = np.eye(4), []
+    for j in c.joints:                       # world origin and axis of every revolute joint
+        A = np.eye(4)
+        A[:3, :3], A[:3, 3] = j["R"], j["xyz"]
+        T = T @ A
+        if j["type"] == "revolute":
+            axes.append((j["name"], T[:3, 3].copy(), T[:3, :3] @ (j["axis"] / np.linalg.norm(j["axis"]))))
+            B = np.eye(4)
+            B[:3, :3] = _axis_angle(j["axis"], q[j["name"]])
+            T = T @ B
+    loads = [(m, (ch.fk(q) @ np.r_[com, 1.0])[:3], set(ch.names)) for m, com, ch in _gravity_model()]
+    if payload:
+        loads.append((payload, c.fk(q)[:3, 3], set(ARM)))
+    fg = np.array([0.0, 0.0, -g])
+    return np.array([sum(np.dot(np.cross(p - o, m * fg), ax) for m, p, names in loads if name in names)
+                     for name, o, ax in axes])

@@ -83,11 +83,12 @@ def _box(stage, path, center, size, rgb, mat_path, collide=True, yaw_deg=0.0):
     return cube
 
 
-def build_bowl(stage, path="/World/Bowl"):
-    """Kinematic bowl (floor + ring of wall segments) so it can be moved per episode with one xform."""
-    from pxr import UsdGeom, UsdPhysics
+def build_bowl(stage, xy, path="/World/Bowl"):
+    """Static bowl (floor + ring of wall colliders, no rigid body) under one Xform, authored at xy; sim_env moves it
+    per episode with XformPrim(reset_xform_op_properties=True) and checks the result."""
+    from pxr import Gf, UsdGeom
     root = UsdGeom.Xform.Define(stage, path)
-    UsdPhysics.RigidBodyAPI.Apply(root.GetPrim()).CreateKinematicEnabledAttr(True)
+    root.AddTranslateOp().Set(Gf.Vec3d(float(xy[0]), float(xy[1]), 0.0))
     col = (0.92, 0.9, 0.85)
     _box(stage, f"{path}/Floor", (0, 0, 0.002), (2 * BOWL_R, 2 * BOWL_R, 0.004), col, "/World/Looks/Bowl")
     seg = 2 * np.pi * BOWL_R / BOWL_WALLS * 1.08
@@ -151,7 +152,7 @@ def build(stage, layout):
     key.CreateIntensityAttr(1.5)
     UsdGeom.Xformable(key).AddRotateXYZOp().Set(Gf.Vec3f(35, 10, 30))
     _box(stage, "/World/Table", (0.15, 0, -0.02), (0.9, 0.9, 0.04), (0.55, 0.5, 0.45), "/World/Looks/Table")
-    build_bowl(stage)
+    build_bowl(stage, layout["bowl"])
 
     stage.DefinePrim(ROBOT, "Xform").GetReferences().AddReference(robot_usd())
     add_look_at_camera(stage, FRONT_CAM, FRONT_EYE, FRONT_TARGET, FRONT_FOCAL)

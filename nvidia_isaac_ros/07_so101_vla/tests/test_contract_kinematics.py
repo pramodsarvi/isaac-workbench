@@ -47,3 +47,14 @@ def test_ik_round_trip_on_reachable_points():
             q, e = K.ik(target, q0=qt * 0.5)
         worst = max(worst, e)
     assert worst < 2e-3, worst
+
+
+def test_gravity_torques_sign_and_size():
+    # arm straight out horizontally (zero pose): shoulder and elbow carry the most load, pan none
+    tau = K.gravity_torques(np.zeros(5))
+    assert abs(tau[0]) < 1e-4   # pan axis is vertical: no gravity load (float noise only)
+    assert 0.1 < abs(tau[1]) < 2.0 and abs(tau[1]) > abs(tau[2]) > abs(tau[3])
+    # sign convention used by sim_env: a stiffness-k drive settles at q = drive + tau/k, and that must be a sag
+    # (tool lower), so the feed-forward drive = target - tau/k
+    z0 = K.fk(np.zeros(5))[2, 3]
+    assert K.fk(tau / 17.8)[2, 3] < z0 - 0.005
