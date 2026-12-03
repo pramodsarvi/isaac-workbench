@@ -1,0 +1,30 @@
+# HISTORY: so101_vla
+
+Decisions (with reasons), timeline and current process for this project. Add a dated entry for every decision, finished
+stage or change of direction, and keep "Current process" up to date. Gotchas and resume commands: `HANDOFF.md`.
+Workbench-wide decisions: [../../HISTORY.md](../../HISTORY.md).
+
+## Current process
+Stage 1 code written; CPU tests pass on the Mac. Next on the GPU box: `tools/import_urdf.py`, `tools/check_fk.py`.
+
+## Decisions
+- **2026-12-03 Robot: SO-101** for the open-weights VLA project (user agreed): open hardware, LeRobot-native, the
+  arm SmolVLA/pi0/GR00T community fine-tunes target. RoArm (02) lacks a leader arm and community data.
+- **2026-12-03 Own Isaac Sim 6.1 pipeline, LeIsaac as reference only.** LeIsaac 0.4 pins Isaac Sim 5.1 + Python 3.11
+  (its pyproject/installation docs); our env is 6.1 + 3.12, and we never pip-install into env_isaacsim.
+- **2026-12-03 Data contract follows LeRobot so101_follower + smolvla_base config**, with LeIsaac's linear sim<->motor
+  unit map, so community data and base checkpoints stay compatible.
+- **2026-12-03 Kinematics are parsed from the URDF**, not hand-copied, and checked against PhysX in `tools/check_fk.py`.
+- **2026-12-03 Evaluation protocol fixed before any training** (README): Task A, seeds 1000-1099, zero-shot baselines.
+- **2026-12-03 Project 02's scene/expert/LeRobot conversion code will be copied, not refactored** into a shared module:
+  02 can't be re-tested from the Mac, and its VLA path only ran with a 20-step checkpoint.
+
+## Timeline
+- **2026-12-03** Project created. URDF `so101_new_calib_camera.urdf` + 15 meshes bundled (16 MB, Apache-2.0, SO-ARM100
+  141aea7). contract.py, kinematics.py (URDF FK, DLS IK), CPU tests 5/5. Top-down IK reaches 39/60 grid points over
+  x 0.15-0.32, y +-0.15, z 0.02/0.08 m; misses are the far/high edge (vertical approach at reach limit).
+
+## Known limits and open questions
+- Which tool axis points along the jaws: kinematics assumes gripper_frame_link z; confirm in check_fk / a render.
+- URDF-importer drive units vs LeIsaac's Isaac Lab gains (17.8 / 0.6): set gains at runtime via Articulation.
+- Real-arm units depend on each arm's calibration; expect small per-joint offsets (stage 7).

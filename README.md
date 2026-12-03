@@ -24,3 +24,4 @@ All projects live under [nvidia_isaac_ros/](nvidia_isaac_ros/), numbered in orde
 | 4 | [navbot_en01](nvidia_isaac_ros/04_navbot_en01/) | NavBot-EN01 wheel-legged biped with the real four-bar leg linkage built from its CAD: balance and drive via RL (Isaac Sim 6.1) |
 | 5 | [microduck](nvidia_isaac_ros/05_microduck/) | Hugging Face / Pollen Robotics Microduck (15-servo biped) imported from its MJCF into Isaac Sim 6.1, ROS 2 hooks |
 | 6 | [nova_carter](nvidia_isaac_ros/06_nova_carter/) | NVIDIA Nova Carter in the warehouse: stereo cameras and lidars over ROS 2 for Isaac ROS perception (visual SLAM, nvblox, stereo depth) |
+| 7 | [so101_vla](nvidia_isaac_ros/07_so101_vla/) | SO-101 (open-source 6-DOF arm, LeRobot) in Isaac Sim 6.1: sim demos, fine-tune and improve open-weights VLAs (SmolVLA, pi0.5, GR00T) |

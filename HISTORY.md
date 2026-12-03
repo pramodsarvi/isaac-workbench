@@ -10,6 +10,7 @@ gotchas live in each project's `HANDOFF.md`.
 | [02_roarm_m2s_pick](nvidia_isaac_ros/02_roarm_m2s_pick/HISTORY.md) | active | language control working; SmolVLA fine-tune running, not evaluated |
 | [04_navbot_en01](nvidia_isaac_ros/04_navbot_en01/HISTORY.md) | parked after stage 2 | imports; four-bar loop verified in PhysX; Isaac Lab/training unrun |
 | [03_open_duck_mini_v2](nvidia_isaac_ros/03_open_duck_mini_v2/HISTORY.md) | stage 2 done | imports; 35 s trick show ran upright in PhysX; training unrun |
+| [07_so101_vla](nvidia_isaac_ros/07_so101_vla/HISTORY.md) | new 2026-12-03 | SO-101 + open-weights VLAs; contract/kinematics CPU-tested, import unrun |
 | [06_nova_carter](nvidia_isaac_ros/06_nova_carter/HISTORY.md) | new 2026-12-03 | Isaac ROS perception (cuVSLAM, nvblox); stage 1 written, unrun |
 | [01_jetbot_lidar_nav](nvidia_isaac_ros/01_jetbot_lidar_nav/HISTORY.md) | not re-run here | trained policy and demo exist |
 
@@ -31,3 +32,4 @@ gotchas live in each project's `HANDOFF.md`.
 - **2026-12-02** Projects moved to `nvidia_isaac_ros/NN_<name>` (numbered by complexity). Project-relative workbench paths are now `../../`. Locomotion RL (duck, then navbot) shares `nvidia_isaac_ros/common/locorl` and `common/run_training.sh`; see `nvidia_isaac_ros/TRAINING_PLAN.md`.
 - **2026-12-02** `03_micro_duck` renamed `03_open_duck_mini_v2` (it is the community Open Duck Mini v2). New `05_microduck` for Hugging Face/Pollen's Microduck: MJCF from `microduck_rl`, meshes fetched at build time (CC BY-NC-SA). Shared ROS 2 bridge `nvidia_isaac_ros/common/isaac_ros2.py`. Project template paths fixed for the deeper layout.
 - **2026-12-03** `02_roarm_m2s_pick` targets the RoArm-M2-Pro (same geometry, `ROARM_VARIANT`). Branch `navbot-isaaclab-v3` merged into main. New `06_nova_carter` for Isaac ROS perception on NVIDIA's Nova Carter; uses the asset root instead of bundled assets (too big for the push limit).
+- **2026-12-03** New `07_so101_vla`: SO-101 (open hardware, LeRobot) for fine-tuning and improving open-weights VLAs. LeIsaac (Isaac Sim 5.1) used as reference only.
