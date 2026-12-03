@@ -10,7 +10,7 @@ Isaac Sim (./run.sh)                                         Isaac ROS (Docker c
    │ --profile switches the needed ones on
    ├─ front stereo pair + camera_info ──────────────────────► cuVSLAM ──► robot pose, map → odom
    ├─ front/left/right stereo + ground-truth depth ─────────► nvblox  ──► 3D mesh + distance map
-   └─ 2D/3D lidars ─────────────────────────────────────────► (Nav2 / nvblox lidar mode)
+   └─ 2D/3D lidars ─────────────────────────────────────────► slam_toolbox ──► /map ──► Nav2 ──► /cmd_vel
  /cmd_vel ◄── teleop, Nav2, or --drive circle
 ```
 
@@ -47,6 +47,17 @@ Isaac Sim (./run.sh)                                         Isaac ROS (Docker c
 - nvblox: NVIDIA's `nvblox_examples_bringup isaac_sim_example.launch.py` with `--profile nvblox` on the sim side.
 - Stage 4 replaces the sim's perfect depth with ESS stereo depth computed from the camera pair.
 
+## 5. Lidar SLAM and navigation (stage 5)
+- `--profile lidar --drive explore --gt-pose`: the sim drives an out-and-back loop (open loop, slow) and logs the
+  true pose at 10 Hz.
+- `ros/carter_lidar_slam.launch.py`: **slam_toolbox** matches each 2D scan to the map so far, publishes `/map` and
+  `map → odom`, and closes the loop when the robot comes back to the start. `source:=3d` instead slices the 3D lidar's
+  point cloud into a 360° scan.
+- `tools/record_pose.py` + `tools/slam_error.py`: the SLAM track is rigidly aligned to the truth, then the error
+  (ATE), worst error and drift per metre travelled are reported. The same tools work for cuVSLAM.
+- Save the map, then `ros/carter_nav2.launch.py` runs Nav2 (localisation + planner + controller) on it: click a goal
+  in RViz and the Carter drives there.
+
 ## Status
 | Step | State |
 |---|---|
@@ -54,6 +65,7 @@ Isaac Sim (./run.sh)                                         Isaac ROS (Docker c
 | Sensors publish (stage 1) | written, **not run**; CPU tests of the profiles pass |
 | cuVSLAM launch | written, not run |
 | nvblox, ESS | not started (upstream commands in README) |
+| Lidar SLAM + Nav2 | written, **not run**; route and error metric CPU-tested |
 
 Assets load from NVIDIA's asset server rather than `assets/`: the robot and warehouse are too big for the repo's
 50 MB push limit.

@@ -29,3 +29,9 @@ Stage 1 code is written but has not run. Next: host preflight, `--list-topics`, 
 - IMU: whether Nova_Carter_ROS.usd publishes one is unknown; `logs/topics.md` will show it (cuVSLAM IMU fusion is off).
 - Ground-truth depth topic for nvblox is assumed to come from the asset's camera graphs; check topics.md.
 - Isaac ROS 5.x ROS 2 distro vs the Isaac Sim bridge distro: check in preflight.
+
+- **2026-12-03** Stage 5 added: 2D lidar SLAM with slam_toolbox (front RPLIDAR, or XT-32 flattened by
+  pointcloud_to_laserscan), Nav2 on the saved map, scripted explore route, ground-truth pose log and an ATE/drift tool.
+  Why slam_toolbox: Isaac ROS has no lidar SLAM (cuVSLAM is visual); slam_toolbox is the ROS 2 default that Nav2 expects.
+  Not run.
+

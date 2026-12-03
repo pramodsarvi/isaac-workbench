@@ -1,0 +1,28 @@
+# slam_toolbox (online async) for the simulated Nova Carter. Start from slam_toolbox's mapper_params_online_async.yaml;
+# changed: frames (map/odom/base_link as the sim publishes), 5 cm map, sim time, laser range clipped to the
+# RPLIDAR's useful range, slower map updates (the warehouse is big).
+slam_toolbox:
+  ros__parameters:
+    use_sim_time: true
+    mode: mapping
+    odom_frame: odom
+    map_frame: map
+    base_frame: base_link
+    scan_topic: /scan                  # remapped in carter_lidar_slam.launch.py
+    resolution: 0.05
+    max_laser_range: 20.0
+    minimum_time_interval: 0.2
+    transform_publish_period: 0.02
+    map_update_interval: 2.0
+    transform_timeout: 0.2
+    tf_buffer_duration: 30.0
+    throttle_scans: 1
+    stack_size_to_use: 40000000
+    minimum_travel_distance: 0.3
+    minimum_travel_heading: 0.3
+    use_scan_matching: true
+    use_scan_barycenter: true
+    do_loop_closing: true
+    loop_search_maximum_distance: 4.0
+    loop_match_minimum_chain_size: 10
+    debug_logging: false
