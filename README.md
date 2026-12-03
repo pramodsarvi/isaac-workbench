@@ -16,6 +16,8 @@ See [CLAUDE.md](CLAUDE.md) for conventions.
 
 All projects live under [nvidia_isaac_ros/](nvidia_isaac_ros/), numbered in order of increasing complexity (wheeled robot, arm, legged biped, wheel-legged biped).
 
+Each project has a `PROCESS.md` explaining how it works end to end (pipeline, steps, status).
+
 | # | Project | Description |
 |---|---|---|
 | 1 | [jetbot_lidar_nav](nvidia_isaac_ros/01_jetbot_lidar_nav/) | Jetbot with RTX 2D LiDAR navigating a procedural house using a PPO policy (Isaac Sim 6.1) |
