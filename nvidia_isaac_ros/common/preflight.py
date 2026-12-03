@@ -6,13 +6,18 @@ p = argparse.ArgumentParser(); p.add_argument("project"); p.add_argument("--step
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from locorl.flags import add_flags, apply_flags; add_flags(p)
 from isaaclab.app import AppLauncher
-AppLauncher.add_app_launcher_args(p); a = p.parse_args(); app = AppLauncher(a).app
+AppLauncher.add_app_launcher_args(p)
+if not any("--headless" in x.option_strings for x in p._actions):   # Isaac Lab v3: headless by default, no flag
+    p.add_argument("--headless", action="store_true")
+a = p.parse_args()
+app = AppLauncher(a).app
 root = os.path.abspath(a.project); here = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [os.path.join(root, "src"), here]
 import torch
 PROJECTS = {"open_duck_mini_v2": ("open_duck_mini", "DuckWalkEnv", "DuckWalkCfg"),
             "navbot_en01": ("navbot_en01", "NavbotEnv", "NavbotCfg"),
-            "microduck": ("microduck", "MicroduckEnv", "MicroduckCfg")}
+            "microduck": ("microduck", "MicroduckEnv", "MicroduckCfg"),
+            "go2_locomotion": ("go2_locomotion", "Go2Env", "Go2Cfg")}
 pkg, env_cls, cfg_cls = PROJECTS[os.path.basename(root).split("_", 1)[1]]
 m = importlib.import_module(f"{pkg}.lab_env"); cfg = getattr(m, cfg_cls)(); cfg.scene.num_envs = 4
 apply_flags(cfg, a)

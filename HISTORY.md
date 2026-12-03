@@ -12,6 +12,10 @@ gotchas live in each project's `HANDOFF.md`.
 | [03_open_duck_mini_v2](nvidia_isaac_ros/03_open_duck_mini_v2/HISTORY.md) | stage 2 done | imports; 35 s trick show ran upright in PhysX; training unrun |
 | [07_so101_vla](nvidia_isaac_ros/07_so101_vla/HISTORY.md) | new 2026-12-03 | SO-101 + open-weights VLAs; stages 1-4 code written, CPU tests 9/9, nothing run in Isaac Sim |
 | [06_nova_carter](nvidia_isaac_ros/06_nova_carter/HISTORY.md) | new 2026-12-03 | Isaac ROS perception (cuVSLAM, nvblox); stage 1 written, unrun |
+| [08_lekiwi_mobile_pick](nvidia_isaac_ros/08_lekiwi_mobile_pick/HISTORY.md) | new 2026-12-03 | LeKiwi omni base + arm; stage 1 (import, omni kinematics, drive-to-table) written, CPU tests 30/30, unrun in Isaac |
+| [09_go2_locomotion](nvidia_isaac_ros/09_go2_locomotion/HISTORY.md) | new 2026-12-03 | Unitree Go2 PPO walking on common/locorl; stage 1 written, CPU tests 19/19, unrun |
+| [10_crazyflie_swarm](nvidia_isaac_ros/10_crazyflie_swarm/HISTORY.md) | new 2026-12-03 | Crazyflie cascaded PID + formation swarm; CPU tests 32/32, unrun in Isaac |
+| [11_openarm_bimanual](nvidia_isaac_ros/11_openarm_bimanual/HISTORY.md) | new 2026-12-03 | OpenArm 2.0 bimanual FK/IK + handover/lift expert; CPU tests 20/20, unrun |
 | [01_jetbot_lidar_nav](nvidia_isaac_ros/01_jetbot_lidar_nav/HISTORY.md) | not re-run here | trained policy and demo exist |
 
 ## Decisions that apply to every project
@@ -24,6 +28,7 @@ gotchas live in each project's `HANDOFF.md`.
 - **2026-12-02 This machine:** A100 80 GB, 252 cores, fresh disk. Host-wide defaults sized for few cores break things (e.g. one video-decoder thread per core stalled training; see `roarm_m2s_pick/HISTORY.md`).
 
 ## Timeline
+- **2026-12-03** Four new open-source robot projects at the user's request (08 LeKiwi, 09 Go2, 10 Crazyflie, 11 OpenArm). Large upstream meshes (LeKiwi, Go2) are fetched by pinned-SHA scripts, not committed. Go2 added a `go2` target to `common/run_training.sh` and `common/preflight.py`. Next: real-hardware path, starting with SO-101 (07) then LeKiwi.
 - **2026-12-02** Session wrap-up at the user's request: all session GPU processes stopped, training deferred, `HANDOFF.md` written/refreshed in every project (and the template), everything pushed.
 - **2026-12-02** micro_duck and navbot_en01 imported into Isaac Sim at the user's request. Same root cause in both (and roarm): the 6.1 URDF importer leaves the `Physics` variant unselected, so no physics until it is set to `physx`; it also never overwrites, so output paths drift. Fixed in both importer scripts.
 - **2026-12-02** Fresh machine; environments rebuilt from the repo. Worked on `navbot_en01` first, then switched to `roarm_m2s_pick` at the user's request.

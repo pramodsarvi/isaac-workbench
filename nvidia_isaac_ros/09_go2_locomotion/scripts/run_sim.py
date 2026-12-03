@@ -1,0 +1,57 @@
+"""Stage-1 smoke: stand the Go2 under PD in a plain Isaac Sim scene (no Isaac Lab).
+    ./run.sh                          # GUI (VNC :1)
+    ./run.sh --headless --steps 1000  # batch: prints base height / tilt / joint error every second
+Spawns at z = 0.42 m in the nominal pose (robot.py), holds that pose with the USD drives (kp 25, kd 0.5), and checks
+that it settles standing: base height 0.25-0.40 m, tilt < 10 deg, joint error < 0.1 rad. The verdict is written to
+logs/stand_check.json ({"ok": ...}) BEFORE app.close() (Kit shutdown can end the process before sys.exit runs);
+common/run_training.sh gates on that file. Exit code 1 if not standing (best effort)."""
+import argparse, json, math, os, sys
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(ROOT, "src"))
+p = argparse.ArgumentParser()
+p.add_argument("--headless", action="store_true"); p.add_argument("--steps", type=int, default=0)
+p.add_argument("--usd", default=None)
+a = p.parse_args()
+if a.headless and a.steps == 0: a.steps = 1000                    # 5 s at 200 Hz
+if a.steps: a.steps = max(a.steps, 400)                           # need >= 2 checks (one per second)
+rep_path = os.path.join(ROOT, "assets/usd/go2/import_report.json")
+usd = a.usd or (json.load(open(rep_path))["usd"] if os.path.exists(rep_path) else None)
+if not usd: sys.exit("no USD: run tools/fetch_assets.sh && python scripts/import_urdf.py")
+
+from isaacsim import SimulationApp
+app = SimulationApp({"headless": a.headless})
+import numpy as np
+from isaacsim.core.api import World
+from isaacsim.core.utils.stage import add_reference_to_stage
+from isaacsim.core.prims import Articulation
+from pxr import Usd, UsdPhysics
+from go2_locomotion import robot as R
+
+world = World(stage_units_in_meters=1.0, physics_dt=1 / 200, rendering_dt=1 / 50)
+world.scene.add_default_ground_plane()
+add_reference_to_stage(usd, "/World/Go2")
+root = next(pr for pr in Usd.PrimRange(world.stage.GetPrimAtPath("/World/Go2")) if pr.HasAPI(UsdPhysics.ArticulationRootAPI))
+bot = Articulation(root.GetPath().pathString); world.scene.add(bot); world.reset()
+names = list(bot.dof_names); idx = [names.index(j) for j in R.JOINTS]
+q0 = np.zeros(len(names)); q0[idx] = R.default_vector()
+kp = np.full(len(names), R.KP); kd = np.full(len(names), R.KD)
+bot.set_gains(kps=kp[None], kds=kd[None])          # runtime gains in SI (rad), whatever the importer wrote
+bot.set_world_poses(positions=np.array([[0, 0, R.INIT_HEIGHT]]), orientations=np.array([[1.0, 0, 0, 0]]))
+bot.set_joint_positions(q0[None]); bot.set_joint_velocities(np.zeros((1, len(names))))
+step, ok, z, tilt, err = 0, False, float("nan"), float("nan"), float("nan")
+while app.is_running() and (a.steps == 0 or step < a.steps):
+    bot.set_joint_position_targets(q0[None])
+    world.step(render=not a.headless); step += 1
+    if step % 200 == 0:
+        pos, quat = bot.get_world_poses(); z = float(pos[0, 2]); w, x, y, _ = quat[0]
+        tilt = math.degrees(math.acos(max(-1.0, min(1.0, 1 - 2 * (x * x + y * y)))))
+        err = float(np.abs(bot.get_joint_positions()[0][idx] - q0[idx]).max())
+        ok = 0.25 < z < 0.40 and tilt < 10 and err < 0.1
+        print(f"t={step/200:4.1f}s base z {z:.3f} m  tilt {tilt:4.1f} deg  max joint err {err:.3f} rad  "
+              f"{'STANDING' if ok else 'not standing'}", flush=True)
+print("STAND OK" if ok else "STAND FAILED", flush=True)
+os.makedirs(os.path.join(ROOT, "logs"), exist_ok=True)
+json.dump({"ok": bool(ok), "base_z": z, "tilt_deg": tilt, "max_joint_err": err, "steps": step},
+          open(os.path.join(ROOT, "logs/stand_check.json"), "w"), indent=1)
+app.close()
+sys.exit(0 if ok else 1)

@@ -27,3 +27,7 @@ Each project has a `PROCESS.md` explaining how it works end to end (pipeline, st
 | 5 | [microduck](nvidia_isaac_ros/05_microduck/) | Hugging Face / Pollen Robotics Microduck (15-servo biped) imported from its MJCF into Isaac Sim 6.1, ROS 2 hooks |
 | 6 | [nova_carter](nvidia_isaac_ros/06_nova_carter/) | NVIDIA Nova Carter in the warehouse: stereo cameras and lidars over ROS 2 for Isaac ROS perception (visual SLAM, nvblox, stereo depth) |
 | 7 | [so101_vla](nvidia_isaac_ros/07_so101_vla/) | SO-101 (open-source 6-DOF arm, LeRobot) in Isaac Sim 6.1: sim demos, fine-tune and improve open-weights VLAs (SmolVLA, pi0.5, GR00T) |
+| 8 | [lekiwi_mobile_pick](nvidia_isaac_ros/08_lekiwi_mobile_pick/) | LeKiwi (LeRobot open mobile manipulator: 3-wheel omni base + SO-101 arm): drive to a table and pick an object by name (Isaac Sim 6.1) |
+| 9 | [go2_locomotion](nvidia_isaac_ros/09_go2_locomotion/) | Unitree Go2 quadruped (open URDF): velocity-tracking walking policy with PPO on rough terrain, then waypoint following in a house (Isaac Sim 6.1 / Isaac Lab) |
+| 10 | [crazyflie_swarm](nvidia_isaac_ros/10_crazyflie_swarm/) | Bitcraze Crazyflie 2.1 (open hardware) quadrotors: cascaded PID hover and waypoints, then a 3-5 drone formation swarm with collision avoidance (Isaac Sim 6.1) |
+| 11 | [openarm_bimanual](nvidia_isaac_ros/11_openarm_bimanual/) | Enactic OpenArm 2.0 (open-source bimanual arms): two-arm tasks (hand-over, lift a box with both hands) with a scripted expert and VLA fine-tuning (Isaac Sim 6.1) |

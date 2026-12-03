@@ -1,0 +1,2 @@
+# Isaac Sim 6.1.0 (pip) in conda env env_isaacsim (Python 3.12), plus:
+numpy

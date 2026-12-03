@@ -3,6 +3,7 @@
 #   common/run_training.sh duck            # open_duck_mini: checks -> assets -> preflight -> quick run -> full run -> eval/export
 #   common/run_training.sh navbot
 #   common/run_training.sh microduck     # Pollen recipe: ITERS 3000, LR 1e-3 adaptive (05_microduck)
+#   common/run_training.sh go2           # Unitree Go2 rough-terrain velocity policy (09_go2_locomotion): LR 1e-3 adaptive
 #   common/run_training.sh all             # duck and navbot in parallel (half the envs each)
 #   common/run_training.sh duck --quick    # stop after the 50-iteration quick run
 # Env overrides: ENVS (4096), ITERS (1500), MAX_MIN (0 = no limit), SEED (0), LR (3e-4), RUN (walk|balance), FG=1 (foreground).
@@ -17,6 +18,7 @@ case "$target" in
   duck)   P="$NR/03_open_duck_mini_v2";  RUN="${RUN:-walk}" ;;
   navbot) P="$NR/04_navbot_en01"; RUN="${RUN:-balance}" ;;
   microduck) P="$NR/05_microduck"; RUN="${RUN:-walk}"; ITERS="${ITERS:-3000}"; LR="${LR:-1e-3}" ;;
+  go2)    P="$NR/09_go2_locomotion"; RUN="${RUN:-rough}"; ITERS="${ITERS:-1500}"; LR="${LR:-1e-3}" ;;
   all)
     GPU_MB=$(nvidia-smi --query-gpu=memory.free --format=csv,noheader,nounits 2>/dev/null | head -1)
     E="${ENVS:-4096}"; [ "${GPU_MB:-0}" -lt 40000 ] && E=$((E / 2))
@@ -27,7 +29,7 @@ case "$target" in
     ENVS=$((E / 2)) FG=1 "$0" navbot "${QA[@]+"${QA[@]}"}" & p2=$!
     wait $p1; r1=$?; wait $p2; r2=$?
     say "duck exit $r1, navbot exit $r2"; exit $(( r1 || r2 )) ;;
-  *) sed -n 2,9p "$0"; exit 2 ;;
+  *) sed -n 2,10p "$0"; exit 2 ;;
 esac
 
 # detach unless FG=1 so an ssh drop does not kill a multi-hour run
@@ -63,6 +65,12 @@ say "3/7 assets"
 if [ "$target" = microduck ]; then
   [ -f logs/import_report.json ] || ./prepare.sh || die "prepare.sh failed (fetch/MuJoCo check/MJCF import/stand check)"
   python -c "import json,sys;r=json.load(open('logs/import_report.json'));sys.exit(0 if r.get('ok') else 1)" || die "import checks failed: see logs/import_report.json"
+elif [ "$target" = go2 ]; then
+  ./tools/fetch_assets.sh || die "mesh fetch failed (needs network)"
+  [ -f assets/usd/go2/import_report.json ] || python scripts/import_urdf.py || die "URDF import failed"
+  rm -f logs/stand_check.json; ./run.sh --headless --steps 1000 || true      # Kit may swallow the exit code
+  python -c "import json,sys;sys.exit(0 if json.load(open('logs/stand_check.json')).get('ok') else 1)" \
+    || die "stand check failed: Go2 does not stand under PD (logs/stand_check.json, output above)"
 elif [ "$target" = duck ]; then
   [ -f assets/usd/open_duck_mini/robot/robot.usda ] || python scripts/import_urdf.py || die "URDF import failed"
   [ -f assets/usd/open_duck_mini/robot/robot.usda ] || die "USD not produced at assets/usd/open_duck_mini/robot/robot.usda"
@@ -77,7 +85,7 @@ fi
 
 say "4/7 preflight (4 envs, random actions): try all features, then drop the riskiest ones one at a time"
 # Each feature uses Isaac Lab APIs that were never run here; a failing one is dropped rather than blocking training.
-if [ "$target" = duck ] || [ "$target" = microduck ]; then CHAIN=("" "--no-contacts" "--no-contacts --no-terrain" "--no-contacts --no-terrain --no-dr")
+if [ "$target" = duck ] || [ "$target" = microduck ] || [ "$target" = go2 ]; then CHAIN=("" "--no-contacts" "--no-contacts --no-terrain" "--no-contacts --no-terrain --no-dr")
 else CHAIN=("" "--no-terrain" "--no-terrain --no-dr"); fi
 OK=0
 for f in "${CHAIN[@]}"; do
@@ -111,6 +119,7 @@ done
 say "7/7 evaluate + export"
 [ -f policies/policy.pt ] || die "no policies/policy.pt written"
 if [ "$target" = microduck ]; then CMDS=("0 0 0" "0.2 0 0" "0.4 0 0" "0 0.2 0" "0 0 0.8")
+elif [ "$target" = go2 ]; then CMDS=("0 0 0" "0.5 0 0" "1.0 0 0" "0 0.4 0" "0 0 1.0")
 elif [ "$target" = duck ]; then CMDS=("0 0 0" "0.15 0 0" "0.25 0 0" "0 0 0.5"); else CMDS=("0 0 0.065" "0.2 0 0.065" "0 1.0 0.065"); fi
 for c in "${CMDS[@]}"; do
   say "eval cmd [$c]: training conditions (terrain/DR as trained)"
