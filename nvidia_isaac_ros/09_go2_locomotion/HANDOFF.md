@@ -11,6 +11,13 @@ State on 2026-12-03. Read `HISTORY.md` (decisions, timeline), `README.md` and `P
 | 4 play/export | written, unrun | - |
 | 5 house waypoints | planned | - |
 
+## VLA layer (2026-12-04) - read `docs/VLA.md`
+Written and CPU-tested (mock body), NOT run: `src/go2_locomotion/vla/`, `scripts/{collect_vla_demos,evaluate_vla,run_vla}.py`,
+`tools/to_lerobot.py`, `train_vla.sh`. Resume on the GPU box once `policies/policy.pt` exists: expert baseline with
+`--backend isaac` first (checks `isaac_env.py`), then collect (resumable), convert, train, serve, evaluate. CPU: `python3 -m pytest tests/test_vla_*.py`.
+Gotchas: the governor has no off switch; `protocol/runner/dataset/render.py` are copies of 10's; `isaac_env.py` quaternion order follows `env.v3`;
+`.venv-vla` is built by `../07_so101_vla/tools/setup_vla_venv.sh`; training seeds < 1000, eval >= 1000.
+
 ## Run it (GPU box)
 ```bash
 cd nvidia_isaac_ros/09_go2_locomotion && source ../../env.sh

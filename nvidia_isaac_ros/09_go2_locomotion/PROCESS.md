@@ -44,3 +44,13 @@ The exported policy maps (obs, command) -> joint targets at 50 Hz. A waypoint fo
 robot pose and the next waypoint (pure pursuit first); later ROS 2 `/cmd_vel` from Nav2 replaces it.
 Note: the observation includes base linear velocity, which the real Go2 does not measure directly (needs a state
 estimator) - fine in simulation, flagged for any sim-to-real attempt.
+
+## 4. Language commands on top (VLA, written + CPU-tested, unrun)
+A sentence ("walk to the red marker") is turned into a body velocity command by a fine-tuned SmolVLA instead of by the
+pure-pursuit follower of section 3. Pipeline: Isaac (or the CPU mock) renders a 256x256 top-down arena image from sim state ->
+`policy_server.py` (SmolVLA, `.venv-vla`) answers `(vx, vy, wz)` over localhost HTTP -> `vla/safety.Governor` clips to a range
+strictly inside the RL training range, drops sub-0.1 m/s commands, rate-limits, scales velocity so the 1 s look-ahead stays
+inside the arena minus 0.4 m, and latches a zero command on fall/tilt/e-stop/stale input -> `env.cmds.cmd` -> the frozen
+walking policy at 50 Hz. Training data are scripted-expert episodes (`collect_vla_demos.py`, resumable, seeds < 1000,
+governed commands recorded) -> `tools/to_lerobot.py` -> `train_vla.sh`. `evaluate_vla.py` runs seeds >= 1000 for the expert
+and the VLA and reports success with Wilson 95% intervals plus how often the governor acted. See `docs/VLA.md`.

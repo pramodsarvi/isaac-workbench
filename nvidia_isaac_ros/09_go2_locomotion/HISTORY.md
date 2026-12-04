@@ -5,12 +5,26 @@ stage or change of direction, and keep "Current process" up to date. Gotchas and
 Workbench-wide decisions: [../../HISTORY.md](../../HISTORY.md).
 
 ## Current process
+- VLA layer (2026-12-04): written + CPU-tested on a mock body; next on the GPU box after the walking policy exists: `docs/VLA.md` run-book (expert baseline in Isaac -> demos -> train -> eval).
 - Stage 1 (import + stand) is written and CPU-tested on the Mac (no GPU, no Isaac Sim). Nothing has been run in Isaac Sim.
 - Training stack (stages 2-4) is written on top of `common/locorl` and wired into `common/run_training.sh go2`; unrun.
 - Next, on the GPU box, in order: `tools/fetch_assets.sh` -> `python scripts/import_urdf.py` -> `./run.sh --headless`
   (expect STAND OK) -> `./setup_lab.sh` -> `../common/run_training.sh go2 --quick` -> full run. See `HANDOFF.md`.
 
 ## Decisions
+- **2026-12-04 Language-commanded layer: VLA outputs velocity commands only, behind an always-on governor.** SmolVLA (LeRobot)
+  predicts `(vx, vy, wz)` at 10 Hz; the frozen RL policy walks. Reason: keeps balance/contacts in the trained policy and
+  makes the VLA's authority a 3-number command that can be clamped exactly. Rejected: VLA outputting joint targets (needs
+  50 Hz inference, no safety handle); a `--no-safety` flag (none exists, on purpose).
+- **2026-12-04 VLA observation = synthetic top-down render, not a camera.** Go2 has no camera in the scene; colour grounding of
+  the sentence is testable without one. Costs: dataset is tied to the virtual arena; a real egocentric camera is future work.
+- **2026-12-04 VLA command limits strictly inside the RL training range** (vx -0.4..0.8, vy +-0.3, wz +-0.8 vs 1.0/0.5/1.0) and the
+  same 0.1 m/s deadband as training; asserted against `TaskCfg` in a (torch-gated) test.
+- **2026-12-04 Generic VLA modules copied, not shared.** `protocol/runner/dataset/render.py` are identical in 09 and 10. No
+  `common/vla_cmd` existed when started; a sibling WIP `common/vla_cmd` appeared mid-task and was not reused (normalised 3-D command,
+  camera-based, no governor; still changing). Consolidate later if wanted; the governor stays per-project.
+- **2026-12-04 Honest framing:** a scripted expert already solves the task, so the VLA's best case is to match it; the project
+  measures that gap (expert vs VLA, same seeds), it does not claim the VLA is better.
 - **2026-12-03 Robot model from unitree_ros `robots/go2_description` @ de7f712 (BSD-3).** Open license, real joint names and
   inertias, already-expanded URDF. Rejected: Isaac Lab's Nucleus Go2 USD (Nucleus dependency, workbench rule: bundle assets).
 - **2026-12-03 Commit the URDF, fetch the meshes.** The `dae/` meshes are 25.3 MB (7 files), right at the ~25 MB bundle limit;
@@ -43,6 +57,8 @@ Workbench-wide decisions: [../../HISTORY.md](../../HISTORY.md).
   kneeling on stairs. Drop it if it slows early learning.
 
 ## Timeline
+- **2026-12-04** VLA layer written (`src/go2_locomotion/vla/`, `scripts/{collect_vla_demos,evaluate_vla,run_vla}.py`,
+  `tools/to_lerobot.py`, `train_vla.sh`, `docs/VLA.md`, 2 test files). CPU tests only, mock body; Isaac, LeRobot, training unrun.
 - **2026-12-03** Stage 1 written: assets (URDF committed, meshes fetched + verified), `import_urdf.py`, `run_sim.py` stand check,
   `robot.py`/`task.py`/`lab_env.py`, `train.py`/`play.py`/`train.sh`/`setup_lab.sh`, go2 target in `common/run_training.sh`
   and `common/preflight.py`, CPU tests (19 pass with torch; 8 pass + 2 files skipped without). Same day: env ported to the v3 pattern after reading

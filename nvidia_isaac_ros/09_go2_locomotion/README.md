@@ -30,8 +30,9 @@ src/go2_locomotion/     robot.py   joint table, standing pose, gains (pure Pytho
                         task.py    commands, obs layout, reward kernels, path tracker (pure torch)
                         lab_env.py Isaac Lab DirectRLEnv (Go2Env / Go2Cfg)
                         policy_cfg.py  PPO settings shared by train.py and play.py
-scripts/                import_urdf.py, run_sim.py (stand), train.py, play.py (eval + TorchScript/ONNX export)
-tools/fetch_assets.sh   pinned mesh download
+src/go2_locomotion/vla/ language-commanded layer (contract, safety governor, env, expert, protocol, runner, server): docs/VLA.md
+scripts/                collect_vla_demos.py, evaluate_vla.py, run_vla.py (VLA; --policy expert|vla), import_urdf.py, run_sim.py (stand), train.py, play.py (eval + TorchScript/ONNX export)
+tools/fetch_assets.sh   pinned mesh download;  tools/to_lerobot.py + train_vla.sh: VLA dataset + SmolVLA fine-tune
 tests/                  CPU tests (URDF table, kernels, commands, curriculum, fake-env training smoke)
 policies/, logs/        outputs (gitignored)
 ```
@@ -53,6 +54,19 @@ steps/s (Isaac Lab's published rough-terrain throughput for similar quadrupeds),
 flat 800 iters ~20 min, rough 1500 iters ~35-45 min, plus ~3 min Isaac Sim start and the 50-iter quick run.
 On an A10G / RTX 3080-class GPU expect 2-3x longer; with 2048 envs (low GPU memory) about the same wall time per iteration
 but more iterations to the same return.
+
+## Language-commanded Go2 (VLA)
+*"walk to the red marker"* -> fine-tuned SmolVLA -> `(vx, vy, wz)` -> **safety governor (always on)** -> the frozen RL walking
+policy. Written and CPU-tested only (kinematic stand-in body); **no Isaac run, no training, no SmolVLA load yet.**
+Design, safety table, run-book, limits: [docs/VLA.md](docs/VLA.md).
+```bash
+python3 -m pytest tests/test_vla_safety.py tests/test_vla_pipeline.py          # CPU, numpy + PIL
+python scripts/evaluate_vla.py --policy expert --episodes 20                   # mock backend: scripted baseline, Wilson CI, governor stats
+python scripts/collect_vla_demos.py --episodes 300 --out data/raw/run0         # resumable; --backend isaac --headless on the GPU box
+python tools/to_lerobot.py --raw data/raw --out data/lerobot/go2_cmd           # ../../.venv-vla; then ./train_vla.sh start
+python scripts/evaluate_vla.py --backend isaac --headless --policy vla         # needs src/go2_locomotion/vla/policy_server.py running
+```
+- [ ] V. VLA pipeline: CPU parts done; Isaac expert baseline, demos, fine-tune, VLA eval not run.
 
 ## Stages
 - [ ] 1. Import + stand: fetch meshes, URDF -> USD (floating base, position drives), Go2 stands under PD in a plain scene

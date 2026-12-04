@@ -3,3 +3,4 @@ torch
 numpy
 # tests only
 pytest
+pillow                    # VLA layer (PNG/JPEG for the dataset and HTTP protocol)
