@@ -1,9 +1,16 @@
 #!/usr/bin/env bash
-# ./run.sh [--headless] [args...]   Launch scripts/run_sim.py in the workbench Isaac Sim env.
+# ./run.sh [--headless] [args...]          Launch scripts/run_sim.py (stage-1 drive-to-table demo)
+# ./run.sh --app [--headless] [args...]    Launch scripts/run_app.py --backend sim (fetch & inventory app + web UI)
+# ./run.sh --e2e [--headless] [args...]    Launch scripts/sim_e2e.py (app end to end, unattended)
 set -e
-source "$(dirname "$0")/../env.sh"
+source "$(dirname "$0")/../../env.sh"
 cd "$(dirname "$0")"
+script=scripts/run_sim.py
+case "$1" in
+  --app) shift; script="scripts/run_app.py --backend sim" ;;
+  --e2e) shift; script=scripts/sim_e2e.py ;;
+esac
 if [[ " $* " != *" --headless "* ]] && command -v vglrun >/dev/null && [ -e /dev/dri/renderD128 ]; then
-  exec vglrun -d egl0 python scripts/run_sim.py "$@"
+  exec vglrun -d egl0 python $script "$@"
 fi
-exec python scripts/run_sim.py "$@"
+exec python $script "$@"

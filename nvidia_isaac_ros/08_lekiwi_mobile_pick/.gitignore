@@ -2,3 +2,10 @@
 assets/robots/lekiwi/upstream/
 assets/robots/lekiwi/usd/
 logs/*.log
+# app run logs, inventory reports, sim outputs, QR textures (regenerated)
+logs/runs/
+logs/reports/
+logs/qr/
+logs/sim_e2e/
+logs/*.json
+.venv/

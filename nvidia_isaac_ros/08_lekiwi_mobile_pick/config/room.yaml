@@ -1,0 +1,59 @@
+# Room map for the fetch & inventory app. World frame, metres, z up, yaw in degrees (0 = +x).
+# The kitchen table MUST match src/lekiwi_mobile_pick/scene.py (TABLE_CENTER/TABLE_SIZE/TABLE_H): the Isaac scene and
+# this map describe the same room (tests/test_nav.py checks it). Measure your real room with a tape and edit.
+#
+#   y
+#   ^   +------------------------------+------------------------+
+#   2   |                              :door                    |
+#       |                              :           [shelf B]    |
+#   0   |  home .   [kitchen table]    |                        |
+#       |                              |           [shelf A]    |
+#  -2   |      [couch]                 |                        |
+#       +------------------------------+------------------------+--> x
+#      -1                             2.2                       5
+
+resolution: 0.05            # planner grid cell (m)
+robot_radius: 0.17          # footprint circle: wheels reach 0.142 + 0.03 m; arm stowed inside it (CHECK on the robot)
+nav_clearance: 0.12         # extra margin the planner prefers around obstacles (soft; docking goes closer)
+
+# Geofence: the robot footprint must stay inside this polygon (walls are its edges) and outside every obstacle.
+bounds: [[-1.0, -2.0], [5.0, -2.0], [5.0, 2.0], [-1.0, 2.0]]
+
+walls:   # thick segments inside the bounds: [x0, y0, x1, y1, thickness]
+  - {name: partition, seg: [2.2, -2.0, 2.2, 0.6], thickness: 0.10}     # doorway from y 0.6 to 2.0
+
+obstacles:   # axis-aligned furniture boxes: center [x, y], size [sx, sy], top height (m)
+  kitchen table: {center: [1.30, 0.0], size: [0.50, 0.80], height: 0.15}
+  couch: {center: [0.60, -1.55], size: [1.20, 0.60], height: 0.45}
+  shelf A: {center: [4.70, -1.10], size: [0.30, 1.00], height: 0.60}
+  shelf B: {center: [4.70, 1.10], size: [0.30, 1.00], height: 0.60}
+
+home: {pose: [-0.40, 0.60, 0.0], aliases: ["home", "me", "here", "back", "the base", "charging spot"]}
+
+places:
+  kitchen table:
+    aliases: ["kitchen table", "kitchen", "the table", "table", "coffee table"]
+    kind: table
+    furniture: kitchen table      # obstacle the robot docks against (its near face along `pose` yaw)
+    pose: [0.55, 0.0, 0.0]        # standoff in free space, facing the table; the planner drives here
+    # Objects normally found here (mock world + sim layout). Object frame as 02/scene.py: world xy, yaw deg.
+    objects:
+      lemon: [1.13, 0.12, 30]
+      banana: [1.15, -0.16, 0]
+      marker: [1.12, 0.27, 80]
+  shelf A:
+    aliases: ["shelf a", "shelf 1", "shelf one", "first shelf", "left shelf"]
+    kind: shelf
+    furniture: shelf A
+    pose: [3.95, -1.10, 0.0]
+    # Inventory: SKU -> expected count. Each box on the shelf carries a QR label "SKU:<name>#<serial>".
+    expected_stock: {"AA batteries": 3, "M3 screws": 2, "pipette tips": 1}
+    # What is really there (mock world + sim textures). Differences vs expected_stock show up in the report.
+    actual_stock: ["AA batteries#1", "AA batteries#2", "M3 screws#1", "M3 screws#2", "zip ties#1"]
+  shelf B:
+    aliases: ["shelf b", "shelf 2", "shelf two", "second shelf", "right shelf"]
+    kind: shelf
+    furniture: shelf B
+    pose: [3.95, 1.10, 0.0]
+    expected_stock: {"nitrile gloves": 2, "masking tape": 1, "AAA batteries": 2}
+    actual_stock: ["nitrile gloves#1", "nitrile gloves#2", "masking tape#1", "AAA batteries#1", "AAA batteries#2"]

@@ -1,0 +1,42 @@
+# Fetch & inventory app settings. Room geometry and places: room.yaml.
+
+robot:
+  # LeKiwi body frame (x forward = arm side, y left, origin on the base axis at floor level) -> SO-101 base_link.
+  # x from the URDF (shoulder_pan at URDF y=+0.067); z is an ESTIMATE (shoulder_pan ~0.15 m above the floor, SO-101
+  # base_link ~0.05 m below it). UNVERIFIED: measure on the robot / read from the imported USD, then edit.
+  arm_mount: {x: 0.067, y: 0.0, z: 0.10, yaw_deg: 0.0}
+  control_hz: 15              # base + arm command rate (LeRobot host watchdog is 0.5 s, so >= 3 Hz is mandatory)
+  odom_drift: {scale: 0.0, yaw_rate: 0.0, noise: 0.0}   # mock only: wheel-odometry error model (see HISTORY)
+
+lerobot:                      # real robot, LeKiwiClient (lerobot main @ 56d1c5b = 0.7.1.dev, UNVERIFIED on hardware)
+  remote_ip: 192.168.1.50     # the Raspberry Pi running `python -m lerobot.robots.lekiwi.lekiwi_host`
+  id: my_lekiwi
+  port_zmq_cmd: 5555
+  port_zmq_observations: 5556
+  # Host runs with use_degrees=True (default): arm *.pos in degrees from its calibration midpoint, gripper 0..100.
+  # Per-joint offset (deg) so that sim_q_deg = real_deg + offset. All zero until checked against 07's URDF zero pose.
+  arm_offset_deg: [0, 0, 0, 0, 0]
+  gripper_range: [0.0, 100.0] # LeRobot gripper units for 07's GRIPPER_CLOSED .. GRIPPER_OPEN (CHECK)
+  gripper_empty_max: 3.0      # gripper .pos at or below this after closing = nothing in the jaws (CHECK)
+  invert_x: false             # set true if +x.vel drives away from the arm (HANDOFF first-day check)
+  invert_y: false
+  invert_theta: false
+
+safety:
+  max_lin: 0.25               # m/s, |(vx, vy)| clamp
+  max_ang: 1.2                # rad/s
+  lookahead_s: 0.4            # geofence: predicted footprint this far ahead must be legal, else stop + reject
+  watchdog_s: 1.0             # no executor heartbeat for this long while armed -> e-stop (latched)
+  cmd_timeout_s: 0.5          # base twist expires after this (deadman, mirrors the LeRobot host's 0.5 s watchdog)
+  arm_max_jump: 0.6           # rad per command
+
+executor:
+  policy: expert              # expert | vla  (vla = 07 policy server for the arm only; base+arm VLA is future)
+  vla_server: http://127.0.0.1:8770   # 07 policy_server.py default port
+  vla_max_s: 20               # policy steps per pick attempt
+  retries: 1                  # re-locate + re-pick once if the grasp missed
+  nav_timeout_s: 120
+  handover_timeout_s: 20      # open the jaws after this long even without a "Take it" click (mock: 0)
+  pace: true                  # sleep to the control rate (tests: false)
+  reach: 0.20                 # preferred shoulder -> object horizontal distance (scene.REACH)
+  edge_clear: 0.03            # robot front <-> furniture gap when docked (scene.EDGE_CLEAR)

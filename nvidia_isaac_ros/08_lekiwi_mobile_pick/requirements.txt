@@ -1,2 +1,8 @@
 # Isaac Sim 6.1.0 (pip) in conda env env_isaacsim (Python 3.12), plus:
 numpy
+pyyaml                    # config/*.yaml
+opencv-python-headless    # QR decoding (cv2.QRCodeDetector), camera frames, PNG snapshots
+pytest
+# Real robot only (laptop that talks to the LeKiwi's Raspberry Pi): "lerobot[lekiwi] @ git+https://github.com/huggingface/lerobot@56d1c5b" (pulls pyzmq;
+#   same version on the Pi; v0.7.0 has the same LeKiwi API)
+# Nav2 hook only: ROS 2 + nav2_simple_commander (see ../06_nova_carter)
