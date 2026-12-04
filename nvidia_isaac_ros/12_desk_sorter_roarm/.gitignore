@@ -4,3 +4,6 @@ logs/runs/*_test.jsonl
 logs/gpu_run_all.log
 .venv/
 config/calibration.yaml.bak
+# kit QC reports from mock runs (real-cell reports ARE committed with eval trials)
+logs/kits/**/*_mock_qc.*
+logs/kits/**/history_mock.jsonl

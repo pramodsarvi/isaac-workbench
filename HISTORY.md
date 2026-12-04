@@ -28,6 +28,7 @@ gotchas live in each project's `HANDOFF.md`.
 - **2026-12-02 This machine:** A100 80 GB, 252 cores, fresh disk. Host-wide defaults sized for few cores break things (e.g. one video-decoder thread per core stalled training; see `roarm_m2s_pick/HISTORY.md`).
 
 ## Timeline
+- **2026-12-04** Phase B kitting & QC in 12 (CPU tests 125 pass) and Phase D drone inventory scan in 10 (CPU tests 59/59). All phases A-D now ready for hardware; nothing run in Isaac or on hardware.
 - **2026-12-04** 08 LeKiwi: Phase C fetch & inventory app (room map + A*, mock/sim/LeRobot backends, QR inventory reports, web UI, GPU run-book), CPU tests 100/100, mock app run. 12: USB camera perception (ArUco calibration, colour/OWLv2 detectors, pick verification), CPU tests 82 pass. Hardware and Isaac unrun.
 - **2026-12-04** 12_desk_sorter_roarm: Phase A app for the Waveshare RoArm-M2-S (user has no hardware or GPU yet). Mock/sim/serial/HTTP backends, safety layer, text parser, executor, web UI, real-trial protocol, gpu/run_all.sh. CPU tests 52/52; mock app run end to end; real arm and Isaac unrun.
 - **2026-12-04** Real-world application roadmap written (`docs/REAL_WORLD_PLAN.md`): SO-101 desk/lab sorter first, then kitting/QC, LeKiwi fetch & inventory, Crazyflie inventory scan. Hardware not chosen yet.

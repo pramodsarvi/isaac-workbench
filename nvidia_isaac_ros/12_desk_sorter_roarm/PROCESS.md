@@ -105,9 +105,44 @@ where, and the arm does it, one pick at a time. Each pick is checked, retried on
 - The web page polls `/status` every 0.7 s. E-STOP is the first thing handled in `do_POST`.
 - Every request, plan, pick start, retry, result, violation and e-stop is written to `logs/runs/<time>_<backend>.jsonl`.
 
+## 4b. Kitting & QC station (Phase B: `app/kitting.py`, `app/qc.py`, `config/kits.yaml`)
+```
+"build repair kit A" ─► kitting.parse_command ─► SorterApp.kit_command
+     look:  inspector.contents()  {slot: [names]}  (QC inspector on the tray)    world.count_on_table()  {name: n}
+     plan:  kitting.plan_kit(kit, contents, stock) ─► KitPlan: rejects, relocations, picks in slot order,
+            already-placed slots, shortages, blocked slots (unidentified item)
+            partial? ─► question "continue / cancel" (continue looks and plans again)
+     run:   steps_to_tasks ─► PickTasks (bin = slot bin 4k; source = slot for rejects/relocations;
+            any_instance for identical parts) + QCTask ─► the same queue and executor as normal picks
+     check: QCTask on the worker / main thread ─► Inspector.inspect ─► report json/md/png + history line
+"check kit" ─► QCTask only
+```
+- **Tray model:** a `slots: {rows, cols}` bin in `cell.yaml` becomes a `Tray` plus one `Bin` per slot (id
+  `tray*10 + k`). Because the slots are ordinary bins, `bin_of`, `where`, the expert's drop point, the safety and
+  reachability checks and the synthetic renderer all work unchanged. The tray itself is not a bin, so "put X in the
+  kit tray" asks "which slot?".
+- **Executor hooks:** kit tasks call `world.locate(name, any_instance=True, source=slot_bin)`. Any copy will do, and
+  the pick comes from a slot instead of the table. Success is checked with `world.in_bin(name, bin)` ("a copy is in
+  the slot") instead of `where(name)` ("the best copy is in the slot"). `MockWorld` may also grasp objects that lie in
+  tray slots.
+- **Failure handling:** if a reject or relocation fails, the source slot is blocked and queued drops into it are
+  skipped. An e-stop or a wrong-object outcome clears the queue and the job becomes `aborted`, with no QC. A new build
+  or an e-stop drops an unanswered shortage question.
+- **QC judging:** `findings_from_detections` turns each blob's best detection into a slot finding (`accepted` = names
+  within the ambiguity margin). `judge` then decides per slot: ok only if the expected name is the blob's **best**
+  name; uncertain if it is only the runner-up. `checkable()` marks objects the colour detector cannot see. Inspector
+  methods: camera (CameraWorld frame + its detector), synthetic (mock scene rendered + colour detector), and
+  ground_truth (mock without cv2, sim).
+- **Threads:** with `threaded=False` (Isaac) the look-and-plan step is deferred to `process_next()` as a
+  `KitPlanTask`, so the web thread never touches Isaac.
+
 ## 5. Evaluation (`eval/`) and the GPU pipeline (`gpu/`)
 - `eval/PROTOCOL.md` defines the real-trial rules. `record_trial.py` builds a seeded schedule (02's templates and
   held-out objects), steps through it with `next`/`add`, and summarizes per split: success, Wilson 95% CI,
   wrong-object rate, not-found rate, s/pick, and the exit criteria.
+- Kitting: `record_trial.py kit-schedule` (5 conditions: clean, shortage, preplaced, wrong_item, human_check), then
+  `kit-next` and `kit-add` (it can read the app's QC json), and `kit-summary`. The summary gives kit completion rate,
+  slot error rate and s/kit over robot-built trials, plus QC agreement and false passes over all trials.
+  `stats.kit_exit_criteria` is a proposed bar, not one taken from the plan.
 - `gpu/run_all.sh` runs the resumable sim/training/eval pipeline on top of 02, and finally `scripts/sim_e2e.py`, which
   drives this app's code path against Isaac Sim.

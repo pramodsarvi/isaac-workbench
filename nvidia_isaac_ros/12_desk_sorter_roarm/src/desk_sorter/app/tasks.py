@@ -38,10 +38,60 @@ class Bin:
 
 
 @dataclasses.dataclass
+class Tray:
+    """A kit tray: a rectangle split into rows x cols slots. Each slot is registered in Cell.bins as its own Bin
+    (id = tray id * 10 + slot number), so bin_of()/where() report the slot and the executor drops into the slot."""
+    id: int
+    name: str
+    names: list
+    center: np.ndarray
+    size: np.ndarray
+    rows: int
+    cols: int
+    drop_z: float = 0.09
+
+    @property
+    def n_slots(self):
+        return self.rows * self.cols
+
+    def slot_bin(self, k):
+        """slot number (1-based) -> bin id in Cell.bins."""
+        if not 1 <= int(k) <= self.n_slots:
+            raise ValueError(f"{self.name} has slots 1-{self.n_slots}, not {k}")
+        return self.id * 10 + int(k)
+
+    def slot_of_bin(self, bin_id):
+        k = int(bin_id) - self.id * 10 if isinstance(bin_id, (int, np.integer)) else -1
+        return k if 1 <= k <= self.n_slots else None
+
+    def slot_rects(self):
+        """[(slot, center[2], size[2])]: slot 1 = row nearest the robot (smallest x), leftmost (largest y);
+        numbered row-major (left to right, as seen from the robot), then the next row away from the robot."""
+        pitch = self.size / np.array([self.rows, self.cols])
+        out = []
+        for r in range(self.rows):
+            for c in range(self.cols):
+                ctr = self.center + np.array([(r - (self.rows - 1) / 2) * pitch[0], ((self.cols - 1) / 2 - c) * pitch[1]])
+                out.append((r * self.cols + c + 1, ctr, pitch.copy()))
+        return out
+
+    def contains(self, xy, margin=0.0):
+        return bool(np.all(np.abs(np.asarray(xy, float)[:2] - self.center) <= self.size / 2 + margin))
+
+    def label(self):
+        return f"{self.name} (bin {self.id}, {self.n_slots} slots)"
+
+
+@dataclasses.dataclass
 class PickTask:
     object: str
     bin: int
     text: str = ""          # the clause it came from
+    source: int = None      # pick it from this bin/slot instead of the table (kit rejects / relocations)
+    any_instance: bool = False   # identical parts: take any copy on the table, do not ask "which one?"
+    kit: str = None         # kit job this pick belongs to
+    slot: int = None        # kit tray slot number (1-based) it is meant for (or was taken from, for a reject)
+    role: str = ""          # kit: pick | reject | relocate
 
     def as_dict(self):
         return dataclasses.asdict(self)
@@ -50,10 +100,20 @@ class PickTask:
 class Cell:
     def __init__(self, cfg):
         self.cfg = cfg
-        self.bins = {int(b["id"]): Bin(int(b["id"]), b["name"], list(b.get("names", [])),
-                                       np.asarray(b["center"], float), np.asarray(b["size"], float),
-                                       float(b.get("drop_z", 0.09)), bool(b.get("vla", False)))
-                     for b in cfg["bins"]}
+        self.bins, self.trays = {}, {}
+        for b in cfg["bins"]:
+            bid, ctr, size = int(b["id"]), np.asarray(b["center"], float), np.asarray(b["size"], float)
+            if b.get("slots"):     # a kit tray: register its slots, not the tray, as bins
+                sl = b["slots"]
+                t = Tray(bid, b["name"], list(b.get("names", [])), ctr, size, int(sl.get("rows", 1)),
+                         int(sl.get("cols", 1)), float(b.get("drop_z", 0.09)))
+                self.trays[bid] = t
+                for k, c, sz in t.slot_rects():
+                    self.bins[t.slot_bin(k)] = Bin(t.slot_bin(k), f"{t.name} slot {k}", [f"{t.name} slot {k}"], c, sz,
+                                                   t.drop_z, False)
+                continue
+            self.bins[bid] = Bin(bid, b["name"], list(b.get("names", [])), ctr, size, float(b.get("drop_z", 0.09)),
+                                 bool(b.get("vla", False)))
         self.default_bin = int(cfg.get("default_bin", min(self.bins)))
         self.object_area = cfg.get("object_area", {"r_min": 0.16, "r_max": 0.26, "a_min": -0.75, "a_max": 0.5})
         self.fixed_layout = cfg.get("fixed_layout") or {}
@@ -70,6 +130,14 @@ class Cell:
             if b.contains(xy):
                 return b.id
         return None
+
+    def tray_slot(self, bin_id):
+        """bin id -> (tray, slot number) if it is a kit tray slot, else (None, None)."""
+        for t in self.trays.values():
+            k = t.slot_of_bin(bin_id)
+            if k is not None:
+                return t, k
+        return None, None
 
     def validate(self):
         """-> list of problems: bin unreachable for the claw, or overlapping the object area. Empty = fine."""

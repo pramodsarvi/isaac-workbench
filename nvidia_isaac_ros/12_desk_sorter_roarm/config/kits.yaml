@@ -1,0 +1,39 @@
+# Phase B kitting: kit definitions (docs/REAL_WORLD_PLAN.md, Kitting & QC station).
+# A kit = which object goes into which slot of a kit tray (a `slots:` bin in cell.yaml).
+#   items: {object: <02 catalog name>, qty: N, slot: k}  or  {object, qty: N, slots: [k1, k2, ...]} (len == qty)
+# Slots are numbered from the robot: 1 = near-left, 2 = near-right, 3 = far-left, 4 = far-right (2 x 2 tray).
+# Use objects the QC detector can see: the colour detector knows cubes, cans, lemon, plum, strawberry, orange ball,
+# banana, foam brick, marker; NOT the white golf ball or dice (those slots are reported "uncheckable").
+# Real parts: rename the 02 catalog stand-ins in your head (red cube = M3 screw bag, ...) or add catalog entries.
+
+tray: 4                 # cell.yaml bin id of the kit tray
+reject_bin: 3           # wrong items found in the tray go here (cell.yaml bin 3 = back bin)
+default_kit: repair kit A
+
+kits:
+  repair kit A:
+    aliases: ["kit a", "repair kit a", "kit 1"]
+    items:
+      - {object: red cube, qty: 1, slot: 1}
+      - {object: blue cube, qty: 1, slot: 2}
+      - {object: green can, qty: 1, slot: 3}
+      - {object: lemon, qty: 1, slot: 4}
+  repair kit B:
+    aliases: ["kit b", "repair kit b", "kit 2"]
+    items:
+      - {object: green can, qty: 1, slot: 1}
+      - {object: red cube, qty: 2, slots: [2, 3]}     # two identical parts (the mock demo only has one: shortage)
+  fruit kit:
+    aliases: ["fruit kit", "snack kit"]
+    items:
+      - {object: lemon, qty: 1, slot: 1}
+      - {object: plum, qty: 1, slot: 2}
+      - {object: strawberry, qty: 1, slot: 3}
+
+# `./run.sh --layout kit`: mock / synthetic-camera scene with the stock for repair kit A plus a plum (distractor).
+demo_layout:
+  red cube: {pos: [0.165, -0.130], yaw: 0.2}
+  blue cube: {pos: [0.215, -0.075], yaw: -0.3}
+  green can: {pos: [0.180, 0.000], yaw: 0.0}
+  lemon: {pos: [0.230, 0.060], yaw: 0.0}
+  plum: {pos: [0.175, 0.090], yaw: 0.0}

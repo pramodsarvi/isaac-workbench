@@ -111,7 +111,8 @@ class Executor:
         others = {n: self.world.where(n) for n in self.world.visible() if n != task.object}
         self.log.event("pick_start", object=task.object, bin=task.bin, policy=res["policy"])
         for attempt in range(1 + self.retries):
-            pose = self.world.locate(task.object)
+            kit_kw = {"any_instance": True, "source": task.source} if (task.any_instance or task.source) else {}
+            pose = self.world.locate(task.object, **kit_kw)
             if pose is None:
                 where = self.world.where(task.object) if task.object in getattr(self.world, "pose", {}) else None
                 if attempt == 0:
@@ -142,6 +143,14 @@ class Executor:
                 return done(T.WRONG_OBJECT, f"moved {', '.join(f'{n} (now: {now[n]})' for n in moved)} instead of "
                                               f"the {task.object}")
             where = self.world.where(task.object)
+            if kit_kw and where is not None:       # identical parts: is A copy in the slot (not THE best one)?
+                inside = self.world.in_bin(task.object, task.bin)
+                where = task.bin if inside else ("table" if self.world.locate(task.object, **kit_kw) is not None
+                                                 else "gone")
+            if task.role == "reject" and where == "gone" and task.source is not None:
+                # a reject only has to EMPTY its slot: in a full reject bin the camera may not re-identify it
+                return done(T.SUCCESS, f"the {task.object} left kit slot bin {task.source} (not confirmed in "
+                                       f"{b.label()})")
             if where is None:
                 if hasattr(self.world, "mark_done"):
                     self.world.mark_done(task.object)

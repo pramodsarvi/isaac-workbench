@@ -73,6 +73,9 @@ def _bin_table(cell):
     for b in cell.bins.values():
         for n in set(b.names + [b.name, f"bin {b.id}"]):
             rows.append((n.lower(), b.id))
+    for t in getattr(cell, "trays", {}).values():      # the kit tray as a whole: ask which slot
+        for n in set(t.names + [t.name, f"bin {t.id}"]):
+            rows.append((n.lower(), ("tray", t.id)))
     return sorted(set(rows), key=lambda r: -len(r[0]))
 
 
@@ -104,10 +107,15 @@ def parse(text, catalog, cell, visible=None):
     for clause in split_clauses(t):
         # a numbered bin that does not exist
         for m in re.finditer(r"\bbin (\d+)\b", clause):
-            if int(m.group(1)) not in cell.bins:
+            if int(m.group(1)) not in cell.bins and int(m.group(1)) not in getattr(cell, "trays", {}):
                 have = ", ".join(f"{b.id} ({b.name})" for b in cell.bins.values())
                 return Plan([], f"There is no bin {m.group(1)}. Bins: {have}.")
         bin_hits, bin_taken = _find(clause, bins)
+        trays = [v for _, _, v in bin_hits if isinstance(v, tuple)]
+        if trays:
+            t = cell.trays[trays[0][1]]
+            return Plan([], f"Which slot of the {t.name}? Say 'put the lemon in {t.name} slot 2' (slots 1-"
+                            f"{t.n_slots}), or 'build <kit name>' to pack a whole kit.")
         masked = "".join(" " if bin_taken[i] else c for i, c in enumerate(clause))
         obj_hits, obj_taken = _find(masked, aliases)
         rest = "".join(" " if obj_taken[i] else c for i, c in enumerate(masked))
@@ -195,5 +203,5 @@ def plan(text, catalog, cell, visible=None, vlm=None, image_png=None):
         return p
     place = normalize(((g or {}).get("place") or {}).get("label", ""))
     bh, _ = _find(place, _bin_table(cell))
-    b = bh[0][2] if bh else cell.default_bin
+    b = bh[0][2] if bh and not isinstance(bh[0][2], tuple) else cell.default_bin
     return Plan([PickTask(hits[0][2], int(b), text)], None, p.notes + [f"VLM grounded {label!r}"], source="vlm")

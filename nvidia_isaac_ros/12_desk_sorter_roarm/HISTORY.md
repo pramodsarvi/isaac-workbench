@@ -7,8 +7,11 @@ finished stage or change of direction, and keep "Current process" up to date. Go
 ## Current process
 - **Working (Mac, CPU):** the mock app (`./run.sh`): planner, queue, executor (02 expert to 3 bins, VLA client),
   safety layer, web UI, run logs, and the eval tooling; the camera world on rendered images
-  (`./run.sh --world camera`). 82 CPU tests pass (+1 optional OWLv2 test, run once: 2.3 s/image on the Mac CPU).
-- **Written, never run:** the real webcam path and `tools/calibrate_camera.py` on a real photo, the real-arm driver (serial/HTTP), `tools/probe_roarm.py`, `tools/calibrate.py`, the Isaac
+  (`./run.sh --world camera`); the Phase B kitting & QC station on the mock world and on rendered images
+  (`./run.sh --layout kit`: "build repair kit A", "check kit"). 125 CPU tests pass (+1 optional OWLv2 test, run
+  once: 2.3 s/image on the Mac CPU).
+- **Written, never run:** kitting on the sim backend and on a real tray/camera, identical parts (qty > 1) end to
+  end, the real webcam path and `tools/calibrate_camera.py` on a real photo, the real-arm driver (serial/HTTP), `tools/probe_roarm.py`, `tools/calibrate.py`, the Isaac
   backend (`SimRobot`, `SimWorld`, `scripts/sim_e2e.py`), `gpu/run_all.sh` and voice.
 - **Nothing is running.**
 - **Next, in order:**
@@ -17,6 +20,8 @@ finished stage or change of direction, and keep "Current process" up to date. Go
   3. Hardware-day checklist in HANDOFF.
   4. Camera calibration + perception on the real camera (HANDOFF checklist 11-18); wrist camera for the VLA.
   5. Real demos and 3x20 real trials.
+  6. Phase B on the real cell: a real kit tray at bin 4 in view of the camera, `human_check` QC trials first, then
+     robot-built kit trials (`eval/PROTOCOL.md` "Kitting & QC trials").
 
 ## Decisions
 - **2026-12-04 Reuse 02 by import, not copy.** `desk_sorter/paths.py` puts `../02_roarm_m2s_pick/src` on `sys.path`.
@@ -88,6 +93,37 @@ finished stage or change of direction, and keep "Current process" up to date. Go
   footprints at half height) check the geometry and the whole loop exactly (< 1 cm, < 10° yaw, top-down and angled
   cameras); they say nothing about real lighting, shadows or webcam noise.
 
+- **2026-12-04 Phase B kit tray = slots registered as ordinary bins.** A `slots: {rows, cols}` bin in `cell.yaml`
+  becomes a `Tray` plus one `Bin` per slot (id `tray*10 + k`). The executor's drop point, `bin_of`/`where`, the safety
+  and IK checks, the renderer and the camera verification then work per slot with no new code paths. Rejected: a
+  tray-aware executor with slot offsets (a second drop-target concept everywhere). The tray as a whole is not a bin:
+  "put X in the kit tray" asks which slot.
+- **2026-12-04 Kit planner is pure and looks first.** `plan_kit(kit, tray contents, table stock)` comes before any
+  motion. It keeps correct slots, moves misplaced kit parts straight to their slot (saves a reject + re-pick and
+  avoids a false shortage), rejects wrong or extra items to the reject bin (bin 3), then picks in slot order. Swaps
+  are broken by one reject. Unidentified things block their slot instead of being "picked" by a name the detector
+  does not have.
+- **2026-12-04 Shortage = ask, then build the partial kit on "continue".** Nothing moves until the user answers. On
+  "continue" the app looks and plans again (the table may have changed). A new build, an e-stop or a cleared queue
+  drops the question, so a stray "ok" later cannot start an old plan.
+- **2026-12-04 A failed reject blocks its slot.** Queued drops into that slot are skipped. Dropping a part onto the
+  leftover item would make a tray that QC can only fail.
+- **2026-12-04 QC: one frame, all catalog names, one detection per blob, slot by table position.** The slot ROI is the
+  slot rectangle on the table (projected into the image for the annotation). Assigning by the unprojected centre
+  reuses the calibrated CameraModel and is independent of the camera angle. A slot is ok only when the expected name
+  is the blob's **best** name. If it is only the runner-up within the ambiguity margin, the slot is "uncertain" and
+  the verdict is check_by_hand, because a false pass is the expensive error. White objects are "uncheckable" with the
+  colour detector.
+- **2026-12-04 QC needs an image unless it is the mock.** `--world camera` uses the table camera. The mock world
+  renders its own state through the synthetic camera and runs the colour detector, so the image path is exercised on
+  a Mac. Ground truth is used only without cv2 or in sim. `--world fixed` has no QC. Reports are JSON (machines) +
+  Markdown (people) + annotated PNG, plus a per-kit `history_<backend>.jsonl`.
+- **2026-12-04 Kit trial metrics separate the robot from the checker.** Completion rate, slot error rate and s/kit
+  count only robot-built conditions. QC agreement and false passes use every trial. The operator verdict answers
+  QC's own question (is the full kit there?), so a correct partial kit is "complete" for the robot and a correct
+  "fail" for QC. A perfect system therefore meets every criterion (tested). The thresholds (>= 90 % / < 2 % /
+  >= 95 % / 0 false passes) are proposed here; the plan gives none.
+
 ## Timeline
 - **2026-12-04** Project scaffolded (`tools/new_project.sh`); the scaffold's `src/desk_sorter_roarm` and
   `scripts/run_sim.py` were replaced.
@@ -120,7 +156,33 @@ finished stage or change of direction, and keep "Current process" up to date. Go
   app with `--world camera`: lemon -> bin 2 camera-verified success, golf ball -> "can't find" (white, not a colour
   object), annotated snapshot in the UI. One OWLv2 CPU inference: 2.3-2.8 s per 960x960 image.
 
+- **2026-12-04** Phase B kitting & QC station (stage 7, CPU part):
+  - `config/kits.yaml` (repair kit A/B, fruit kit, demo layout) and the kit tray (bin 4, 2 x 2 slots, IK-checked);
+  - `app/kitting.py` (kit book, commands, planner) and `app/qc.py` (slot ROI, judging, annotated reports, history);
+  - kit jobs and QC tasks in `SorterApp`, executor hooks (`any_instance`, `source`, `in_bin`), and a "Kitting & QC"
+    UI card with endpoints;
+  - `run_app.py --layout kit`, `record_trial.py kit-*` and `stats.summarize_kits`, and the PROTOCOL.md kitting
+    section.
+
+  125 CPU tests pass (43 new in `tests/test_kitting.py`; `test_robot_safety` now also drives the expert into every
+  slot). Ran the mock app (`./run.sh --layout kit --fast`, synthetic QC):
+  - "build repair kit A": 4/4 placed, QC PASS;
+  - "check kit": PASS;
+  - "build repair kit B": asked about the missing second red cube; "continue" then moved the red cube and green can
+    to their kit-B slots, rejected the blue cube and lemon, and QC FAILed on the empty slot 3, as it should;
+  - "put the lemon in the kit tray" asked which slot.
+
+  The same build with `--world camera` (rendered camera + colour detector) also passed QC. A review then found
+  several problems, each fixed with a test: the stale shortage question, picks dropped onto a failed reject, the
+  kit tray matched as bin 1's "tray", kit metrics a perfect system could not meet, Isaac touched from the web thread
+  (planning is now deferred to the main loop), a job stuck in "qc" after a clear, and the bin-id assumptions in
+  `sim_e2e.py` and the safety test. A second review added: a reject only has to empty its slot (in a full reject bin the
+  camera may not re-identify it), and no kit is planned while the arm is busy or work is queued. A camera-world
+  build with a reject into an occupied reject bin passes end to end.
+
 ## Known limits and open questions
+- Kitting: identical parts (qty > 1) never executed end to end; real tray/camera unrun; "damaged" not detected; QC
+  trusts the colour detector's footprint score to tell same-colour parts apart.
 - Command IDs, units and the T:0 behaviour are unverified on hardware. Firmware versions may differ.
 - The table-camera perception is untested on a real camera. There is no wrist camera source yet, so the VLA cannot
   run on the real arm.

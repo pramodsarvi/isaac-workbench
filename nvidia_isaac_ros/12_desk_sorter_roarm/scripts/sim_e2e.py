@@ -46,9 +46,10 @@ world = SimWorld(sim, cell)
 log = RunLog(f"sim_{args.policy}")
 ex = Executor(robot, world, cell, sim.catalog, policy=args.policy, log=log, pace=False, seed=args.seed)
 rows = []
+plain = sorted(i for i in cell.bins if cell.tray_slot(i)[0] is None)     # the sort bins, not the kit tray slots
 for k in range(args.episodes):
     ep = sim.reset_objects(split="seen", seed=args.seed + k)
-    b = 1 if args.policy == "vla" else 1 + k % len(cell.bins)
+    b = 1 if args.policy == "vla" else plain[k % len(plain)]
     text = f"put the {(sim.catalog[ep['target']].get('aliases') or [ep['target']])[0]} in bin {b}"
     p = parser.parse(text, sim.catalog, cell, visible=world.visible())
     if p.clarification or not p.tasks:
@@ -68,7 +69,7 @@ n, kk = len(rows), sum(r["outcome"] == "success" for r in rows)
 summary = {"policy": args.policy, "episodes": n, "success_rate": kk / max(n, 1), "ci95": stats.wilson(kk, n),
            "outcomes": {o: sum(r["outcome"] == o for r in rows) for o in sorted({r["outcome"] for r in rows})},
            "per_bin": {b: f"{sum(r['outcome'] == 'success' for r in rows if r.get('bin') == b)}/"
-                          f"{sum(1 for r in rows if r.get('bin') == b)}" for b in sorted(cell.bins)},
+                          f"{sum(1 for r in rows if r.get('bin') == b)}" for b in plain},
            "safety_violations": [v for _, v in robot.violations], "run_log": log.path, "rows": rows}
 os.makedirs(os.path.join(ROOT, "logs"), exist_ok=True)
 out = os.path.join(ROOT, "logs", f"sim_e2e_{args.policy}.json")

@@ -32,9 +32,23 @@ def png_bytes(rgb):
 
 
 class World:
-    def locate(self, name):
-        """-> (pos[3], quat[4]) of an object lying on the table, or None (not seen / already put away)."""
+    def locate(self, name, any_instance=False, source=None):
+        """-> (pos[3], quat[4]) of an object lying on the table, or None (not seen / already put away).
+        source: a bin id: locate it inside that bin/slot instead (kit rejects). any_instance: identical copies are
+        fine, take one (kit parts), never "which one?"."""
         raise NotImplementedError
+
+    def in_bin(self, name, bin_id):
+        """Is (a copy of) `name` inside bin_id? None if this world cannot tell."""
+        w = self.where(name)
+        return None if w is None else w == bin_id
+
+    def count_on_table(self):
+        """{name: copies on the table} (kit stock)."""
+        out = {}
+        for n in self.visible():
+            out[n] = out.get(n, 0) + 1
+        return out
 
     def visible(self):
         """Names of objects on the table (candidates for 'clear the desk')."""
@@ -82,8 +96,9 @@ class MockWorld(World):
     def _jaw(self, q):
         return K.grasp_point(q, 0.012)
 
-    def locate(self, name):
-        if name in self.hidden or name not in self.pose or name == self.held or self.where(name) != "table":
+    def locate(self, name, any_instance=False, source=None):
+        if name in self.hidden or name not in self.pose or name == self.held or \
+                self.where(name) != ("table" if source is None else source):
             return None
         p, q = self.pose[name]
         return p.copy(), q.copy()
@@ -110,7 +125,9 @@ class MockWorld(World):
             for n, (p, _) in self.pose.items():
                 h = float(self.catalog[n]["extent"][2])
                 d = np.hypot(*(p[:2] - jaw[:2]))
-                if d < bd and abs(jaw[2] - p[2]) < h / 2 + 0.02 and self.where(n) == "table":
+                w = self.where(n)       # on the table, or in a kit tray slot (kit rejects / relocations)
+                if d < bd and abs(jaw[2] - p[2]) < h / 2 + 0.02 and (w == "table" or
+                                                                    self.cell.tray_slot(w)[0] is not None):
                     best, bd = n, d
             if best is not None:
                 if best in self.slip:
@@ -163,11 +180,11 @@ class SimWorld(World):
 
         return threading.current_thread() is threading.main_thread()
 
-    def locate(self, name):
+    def locate(self, name, any_instance=False, source=None):
         if name not in self.sim.active:
             return None
         p, q = self.sim.object_pose(name)
-        if self.cell.bin_of(p[:2]) is not None or p[2] < -0.5:
+        if self.cell.bin_of(p[:2]) != source or p[2] < -0.5:
             return None
         return np.asarray(p, float), np.asarray(q, float)
 
@@ -206,9 +223,9 @@ class FixedWorld(World):
     def reset(self):
         self.done = set()
 
-    def locate(self, name):
+    def locate(self, name, any_instance=False, source=None):
         spot = self.cell.fixed_layout.get(name)
-        if spot is None or name in self.done or name not in self.catalog:
+        if source is not None or spot is None or name in self.done or name not in self.catalog:
             return None
         e = self.catalog[name]
         return np.r_[np.asarray(spot["pos"], float)[:2], O.rest_z(e)], O.yaw_quat(float(spot.get("yaw", 0.0)))
@@ -281,9 +298,27 @@ class CameraWorld(World):
     def _on_table(self, d):
         return self.cell.bin_of(d.table_xy) is None
 
-    def locate(self, name):
+    def _accepted(self, dets, name):
+        """Detections of `name` that are their blob's best name (within the ambiguity margin), score >= min."""
+        best = {}
+        for d in dets:
+            best[d.blob] = max(best.get(d.blob, 0.0), d.score)
+        return sorted([d for d in dets if d.name == name and d.score >= self.detector.min_score and
+                       d.score >= best[d.blob] - self.detector.margin], key=lambda d: -d.score)
+
+    def locate(self, name, any_instance=False, source=None):
         if name not in self.catalog:
             return None
+        if any_instance or source is not None:          # kit parts: any copy in the wanted place
+            dets = self.scan(force=True)
+            c = [d for d in self._accepted(dets, name) if self.cell.bin_of(d.table_xy) == source]
+            self.highlight = name
+            if not c:
+                where = "on the table" if source is None else f"in bin {source}"
+                self.issue[name] = f"I can't find the {name} {where}"
+                return None
+            self.issue.pop(name, None)
+            return np.r_[c[0].table_xy, O.rest_z(self.catalog[name])], O.yaw_quat(c[0].yaw)
         status, c = self._choose(name, fresh=True)     # always a fresh frame before deciding where to grasp
         self.last_status[name] = (status, c)
         self.highlight = name
@@ -318,6 +353,18 @@ class CameraWorld(World):
             b = self.cell.bin_of(c[0].table_xy)
             return b if b is not None else "table"
         return "gone"
+
+    def in_bin(self, name, bin_id):
+        return any(self.cell.bin_of(d.table_xy) == bin_id for d in self._accepted(self.scan(), name))
+
+    def count_on_table(self):
+        from desk_sorter.vision.detect import best_per_blob
+
+        out = {}
+        for d in best_per_blob(self.scan()):
+            if d.score >= self.detector.min_score and self._on_table(d):
+                out[d.name] = out.get(d.name, 0) + 1
+        return out
 
     def update(self, q):
         self.dirty = True

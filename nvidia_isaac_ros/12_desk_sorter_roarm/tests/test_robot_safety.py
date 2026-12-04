@@ -141,10 +141,11 @@ def test_expert_trajectories_pass_safety():
     cat, held = O.load_catalog()
     rng = np.random.default_rng(3)
     checked = 0
-    for i in range(6):
+    ids = sorted(CELL.bins)               # plain bins and kit tray slots
+    for i in range(max(6, len(ids))):
         ep = O.sample_episode(cat, held, rng, "seen")
         t = ep["target"]
-        b = CELL.bins[1 + i % len(CELL.bins)]
+        b = CELL.bins[ids[i % len(ids)]]
         r = safe()
         for q in expert_to_bin(r.get_joints(), cat[t], *ep["layout"][t], b, rng=rng):
             r.send_joints(q, speed=2.0)

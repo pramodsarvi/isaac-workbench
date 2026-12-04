@@ -11,8 +11,8 @@ on `sys.path`).
 
 **Status (2026-12-04): no hardware, no GPU yet.** The app, the safety layer, the mock robot and world, the planner,
 the executor, the web UI, the eval tooling and the camera perception pipeline (ArUco table calibration,
-colour/OWLv2/VLM detectors, `CameraWorld` with verify-after-pick) run on a Mac, with 82 CPU tests passing (+1 optional
-OWLv2 test). No real camera image has been processed yet. The real-arm driver follows
+colour/OWLv2/VLM detectors, `CameraWorld` with verify-after-pick) and the Phase B kitting & QC station (kits,
+kit planner, slot QC with reports, UI) run on a Mac, with 125 CPU tests passing (+1 optional OWLv2 test). No real camera image has been processed yet. The real-arm driver follows
 Waveshare's firmware source but has **never been sent to an arm**. The Isaac Sim path has **never run**. See
 [HANDOFF.md](HANDOFF.md).
 
@@ -36,10 +36,11 @@ Waveshare's firmware source but has **never been sent to an arm**. The Isaac Sim
 ```bash
 cd nvidia_isaac_ros/12_desk_sorter_roarm
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt   # numpy scipy pyyaml usd-core pyserial pytest
-.venv/bin/python -m pytest -q tests                                  # 82 tests (+1 optional OWLv2), ~25 s
+.venv/bin/python -m pytest -q tests                                  # 125 tests with cv2 (+1 optional OWLv2), ~40 s
 ./run.sh                                     # = ./run.sh --backend mock; open http://127.0.0.1:8790
 ./run.sh --fast --objects 5 --seed 3         # no real-time pacing, 5 random objects
 ./run.sh --world camera --fast                # camera pipeline: rendered table camera + colour detector, verified picks
+./run.sh --layout kit --fast                  # kitting demo: type "build repair kit A", then "check kit"
 ```
 `usd-core` is needed because 02's expert imports `roarm.scene` (pxr). It is a pip wheel and does not need Isaac.
 The mock world is a small simulation: an object follows the claw when the claw closes on it, and drops where the claw
@@ -70,6 +71,36 @@ curl -s localhost:8790/status
 ```
 Every run writes `logs/runs/<time>_<backend>.jsonl`. Each line is one event: request, plan, pick_start, pick_retry,
 pick_result, safety_violation, estop, queue_cleared.
+
+## Kitting & QC station (Phase B)
+Type **"build repair kit A"**: the app looks at the kit tray and the table, plans, packs the tray slot by slot and
+then checks it with the camera. **"check kit"** (or "check repair kit B") runs only the check, e.g. on a tray a person
+packed. "list kits" lists them.
+
+- **Kits** live in `config/kits.yaml`: `{object, qty, slot | slots}` per kit, plus the tray (`tray: 4`), the reject
+  bin (`reject_bin: 3`) and a demo layout. The **kit tray** is a `slots:` bin in `config/cell.yaml` (bin 4, 2 x 2
+  slots of 8 cm at x 0.17, y 0.25). Each slot is its own bin (id 41-44) for the executor and the camera; slot 1 is
+  near-left, 2 near-right, 3 far-left, 4 far-right as seen from the robot. Every slot is IK-checked by the tests.
+- **Planner** (`app/kitting.py`): it keeps slots that are already right, moves a kit part that sits in the wrong slot
+  straight to its own slot, sends wrong or extra items to the reject bin, then picks from the table in slot order.
+  If stock is missing, or a slot holds something it cannot identify, it asks: *"I cannot complete repair kit B:
+  missing red cube for slot 3 ... Say 'continue' to build a partial kit or 'cancel'."* If a reject fails, the slot is
+  blocked: nothing is dropped onto the leftover item.
+- **QC** (`app/qc.py`): one camera frame, the detector over all catalog objects, one detection per blob, mapped to a
+  slot by its table position (the slot ROI). Each slot gets ok / missing / wrong / extra / unexpected / empty /
+  uncheckable (white objects for the colour detector) / uncertain (the expected name is only the runner-up). The
+  verdict is pass, fail or check_by_hand. Reports go to `logs/kits/<kit>/<time>_<backend>_qc.{json,md,png}` (the PNG
+  is the annotated image), with one line per check in `history_<backend>.jsonl`.
+- **Where QC gets its image:** `--world camera` uses the real table camera. The mock world (`./run.sh --layout kit`)
+  renders the mock scene through `camera.yaml` `synthetic_camera` with the colour detector; without cv2 it falls back
+  to ground truth. `--world fixed` has no camera, so there is no QC and the operator checks the tray.
+- **UI:** a "Kitting & QC" card with the kit picker, Build / Check buttons, a Build partial kit / Cancel prompt on a
+  shortage, per-slot progress, the last QC (per-slot table, annotated image, json/md/png download) and the QC history.
+  API: `GET /kits`, `GET /kit/status`, `GET /kit/history?kit=...`, `GET /kit/report?id=...&fmt=json|md|png`,
+  `POST /kit/build|check {"kit": ...}`, `POST /kit/continue`, `POST /kit/cancel`.
+- **Real trials:** [eval/PROTOCOL.md](eval/PROTOCOL.md) "Kitting & QC trials" and `record_trial.py kit-schedule |
+  kit-next | kit-add | kit-summary`. These report kit completion rate, slot error rate, time per kit and QC
+  agreement with the operator.
 
 ## Shopping list (prices approximate, late 2026; check before buying)
 | Item | Why | Approx. |
@@ -142,17 +173,19 @@ summary steps, and reports success with a Wilson 95% CI and the wrong-object rat
 ```
 src/desk_sorter/robot/   base.py (RobotBackend), mock.py, sim.py, roarm_protocol.py (THE command table),
                          roarm_real.py (serial/HTTP), calibration.py, safety.py (SafeRobot, watchdog)
-src/desk_sorter/app/     tasks.py (Cell, Bin, PickTask, outcomes), parser.py, world.py (Mock/Sim/Fixed/Camera), policy.py
-                         (expert->bin, VLA client), executor.py, service.py (queue), web.py (UI), voice.py, runlog.py
+src/desk_sorter/app/     tasks.py (Cell, Bin, Tray, PickTask, outcomes), parser.py, world.py (Mock/Sim/Fixed/Camera), policy.py
+                         (expert->bin, VLA client), executor.py, service.py (queue, kit jobs), web.py (UI), voice.py,
+                         runlog.py, kitting.py (kits.yaml, kit commands, kit planner), qc.py (slot QC, reports)
 src/desk_sorter/vision/  camera.py (webcam/replay/synthetic/sim), geometry.py (CameraModel), aruco_board.py,
                          detect.py (color/owlv2/vlm, choose), synthetic.py (test renders)
-src/desk_sorter/stats.py Wilson CI, split summary, exit criteria
+src/desk_sorter/stats.py Wilson CI, split summary, exit criteria; kit summary + proposed Phase B criteria
 scripts/                 run_app.py (the app), sim_e2e.py (app end to end in Isaac Sim)
 tools/                   probe_roarm.py, calibrate.py, make_aruco_sheet.py, calibrate_camera.py
 eval/                    PROTOCOL.md, record_trial.py, trials/ (results: commit them)
 gpu/                     RUNBOOK.md, run_all.sh
-config/                  cell.yaml, calibration.yaml, camera.yaml, aruco_board.yaml, aruco_sheet.{pdf,png}
-tests/                   CPU tests (82 + 1 optional OWLv2)
+config/                  cell.yaml (bins + kit tray), kits.yaml, calibration.yaml, camera.yaml, aruco_board.yaml, aruco_sheet.{pdf,png}
+tests/                   CPU tests (125 + 1 optional OWLv2; test_kitting.py = Phase B)
+logs/                    runs/*.jsonl (every app run), kits/<kit>/ (QC reports + history; mock ones git-ignored)
 ```
 
 ## Stages
@@ -162,3 +195,4 @@ tests/                   CPU tests (82 + 1 optional OWLv2)
 - [ ] 4. Hardware day: probe, calibrate, fixed-spot picks with the expert
 - [~] 5. Cameras + real perception world: written and CPU-tested on rendered images (ArUco calibration, colour/OWLv2/VLM detectors, CameraWorld verify-after-pick); **not run with a real camera**
 - [ ] 6. Real teleop demos, mixed sim+real training, 3x20 real trials (exit: >= 80% seen, < 5% wrong object)
+- [~] 7. Phase B kitting & QC station: kits.yaml, kit tray slots, kit planner (shortage / already placed / relocate / reject), slot QC with JSON/MD/PNG reports + history, UI, kit trial protocol; CPU-tested on mock + rendered images (43 tests); **no real kit built or checked yet**

@@ -19,10 +19,14 @@ CPU has been run. Everything else is written but has never run.
 | `gpu/run_all.sh` | `bash -n` and `DRY_RUN=1` checked on the Mac; **never run for real** | |
 | Voice (faster-whisper) | written, **not tested** (optional) | |
 | Camera perception: sources, ArUco table calibration, colour/OWLv2/VLM detectors, `CameraWorld` + verify-after-pick, web snapshot | **verified on CPU with rendered images only**; never seen a real webcam frame | `tests/test_vision.py`; mock app `./run.sh --world camera --fast` run 2026-12-04 (lemon -> bin 2 verified success; golf ball -> "can't find") |
+| Phase B kitting: `kits.yaml`, kit tray slots (bins 41-44), kit planner (shortage question, already placed, relocate, reject, blocked slot), kit picks out of slots | **verified on CPU** (MockRobot + MockWorld; slots IK-checked; expert trajectories into every slot pass the safety layer) | `tests/test_kitting.py`; mock app `./run.sh --layout kit --fast` run 2026-12-04: "build repair kit A" 4/4 placed, QC PASS; "check kit" PASS; "build repair kit B" asked about the missing 2nd red cube, "continue" relocated two parts and rejected two, QC FAIL on the empty slot 3 as expected |
+| Kit QC: slot ROI, per-slot judging, JSON/MD/PNG report, history, UI card + downloads | **verified on CPU with rendered images only** (correct kit passes; swapped / missing / wrong / extra / unused-slot / same-colour wrong parts fail on the right slot; white objects = uncheckable) | `tests/test_kitting.py`; UI script run in node with a stub DOM against captured `/kit/status` (shortage prompt + done) |
 | OWLv2 detector | one real inference on the Mac CPU: **2.3-2.8 s** per 960x960 image (1-15 names, `owlv2-base-patch16-ensemble`, transformers 5.26, torch CPU); blue/red cube found within 3 mm; a flat yellow banana render was **not** found; grey bins scored 0.43-0.48 as "blue cube" | `DESK_SORTER_OWLV2=1 pytest -k owlv2` |
 
-CPU tests: `python -m pytest -q tests`. **82 passed, 1 skipped** in ~25 s (Python 3.12 venv with requirements.txt). They
-need numpy, scipy, pyyaml, usd-core and opencv-contrib-python-headless (vision tests skip without cv2.aruco). The
+CPU tests: `python -m pytest -q tests`. **125 passed, 1 skipped** in ~40 s (Python 3.12 venv with cv2, torch and
+transformers). In a plain requirements.txt venv without cv2: **86 passed, 10 skipped** (the vision module and
+cv2-dependent kitting tests skip, and kit QC falls back to ground truth). They need numpy, scipy, pyyaml, usd-core
+and opencv-contrib-python-headless (vision tests skip without cv2.aruco). The
 skipped one is the OWLv2 inference test: `pip install -r requirements-vision.txt` and `DESK_SORTER_OWLV2=1`.
 
 ## Assumptions about the Waveshare JSON protocol (verify first!)
@@ -113,7 +117,12 @@ z > 0.12 as "held".
 4. Camera world on the real camera (checklist 11-18). The table-camera world is built; a **wrist camera** source and
    an observe() that gives the VLA scene + wrist images are still missing, so `--policy vla` on the real arm is not
    possible yet.
-5. Real teleop demos (no leader arm: kinesthetic teaching with torque off + T:105 recording still needs writing, or recorded expert runs), then mixed sim+real training, then
+5. Phase B on the real cell, once 3-4 work: make a real kit tray with 2 x 2 slots of 8 cm (tape on cardboard is
+   enough) and put it at `cell.yaml` bin 4. Measure its centre, keep it **inside the camera image**, and check that
+   `./run.sh --world camera` sees the four slot outlines in the right place on the snapshot. Then run
+   "check kit" on hand-packed trays (the `human_check` condition) **before** letting the robot build. Then
+   `record_trial.py kit-schedule` and `eval/PROTOCOL.md` "Kitting & QC trials".
+6. Real teleop demos (no leader arm: kinesthetic teaching with torque off + T:105 recording still needs writing, or recorded expert runs), then mixed sim+real training, then
    3x20 trials (`eval/PROTOCOL.md`).
 
 ## Known gaps (cheap to hit, not fixed yet)
@@ -137,6 +146,26 @@ z > 0.12 as "held".
 - Web "Home" with the sim backend is deferred to the main loop. E-stop from the web thread latches in software only:
   the sim arm finishes its last <= 1-step target.
 
+- Kitting, identical parts (qty > 1): the planner, `any_instance` locate and `in_bin` verification support them, but
+  `MockWorld` keys objects by name, so two copies of one part were **never executed end to end**. Kit B's second
+  red cube is a shortage in the demo.
+- Kitting, swap: if two parts sit in each other's slots, the planner rejects one to break the cycle. That slot is then
+  short unless the table has another copy. Put it back on the table and build again.
+- Kitting: the tray must be in the camera image. If it is not, every slot reads "missing" (no blobs), so QC fails
+  loudly rather than passing. "Unknown" blobs (score < min_score) in a slot block it: the robot does not try to pick
+  what it cannot name.
+- Kit QC sees only what the detector knows: white objects (golf ball, dice) are "uncheckable" with `color`. A
+  same-colour stand-in that also matches the footprint (e.g. a red object the size of the red cube) would pass. Use
+  colour-distinct parts per tray, or OWLv2, and measure QC agreement (`human_check`) before trusting it.
+- A reject counts as success once the item has left its slot (the reject bin is a pile the camera may not
+  re-identify); if it fell on the table instead, the detail says so only in the run log.
+- Kit requests are refused while the arm is busy or anything is queued (one look at tray + table plans the kit).
+- QC was only exercised with the colour detector; OWLv2 / VLM QC is untested.
+- "Damaged" parts (from the plan) are not detected; only presence and identity per slot.
+- Kitting on the sim backend (`KitPlanTask` on the main thread, ground-truth QC) is **unrun**.
+- Phase B exit thresholds (`stats.kit_exit_criteria`: >= 90 % clean completion, < 2 % slot errors, >= 95 % QC
+  agreement, zero QC false passes) are my proposal; docs/REAL_WORLD_PLAN.md gives none.
+
 ## Gotchas (do not re-learn)
 - 02's `roarm.expert` imports `roarm.scene`, which imports `pxr`. On a Mac this needs `pip install usd-core`.
 - Do not import 02's `vla_server.py` / `vlm_server.py` / `run_vla.py`: they parse args, load torch or start Isaac at
@@ -147,6 +176,10 @@ z > 0.12 as "held".
   it without rerunning `test_expert_trajectories_pass_safety`.
 - Isaac Sim must be stepped on the main thread. `SimRobot`/`SimWorld` return cached values to other threads, and the
   watchdog does not poll the sim.
+- Kit tray slots are bins 41-44. Code that loops over `cell.bins` to mean "the 3 sort bins" must filter
+  `cell.tray_slot(b)[0] is None` (`sim_e2e.py` does). `tests/test_robot_safety.py` now drives the expert into every
+  slot too.
+- Mock QC reports go to `logs/kits/` and are git-ignored (`*_mock_qc.*`, `history_mock.jsonl`). Real ones are not.
 - Kill the app by pid: `pgrep -f "[r]un_app.py"`. Never use a bare `pkill -f run_app` (it matches your own shell).
 - OpenCV: install `opencv-contrib-python-headless` only. Having `opencv-python` too (e.g. in env_isaacsim) shadows
   `cv2.aruco`; uninstall the other one. Images are RGB everywhere in `desk_sorter.vision` (convert at the edges).

@@ -24,6 +24,14 @@ bins:
     size: [0.10, 0.10]
     drop_z: 0.10
     vla: false
+  - id: 4                      # Phase B kitting: a kit tray split into slots (config/kits.yaml says what goes where)
+    name: kit tray
+    names: ["kit tray"]
+    center: [0.17, 0.25]       # left-front, outside the object area; every slot drop point is IK-checked (tests)
+    size: [0.16, 0.16]         # 2 x 2 slots of 8 x 8 cm (fits cubes, cans, lemon, plum, strawberry, orange ball)
+    drop_z: 0.09
+    slots: {rows: 2, cols: 2}  # slot k -> bin id 40 + k; slot 1 = near-left, 2 = near-right, 3 = far-left, 4 = far-right
+    vla: false
 
 default_bin: 1                 # "put the lemon away" / "clear the desk" without a bin
 

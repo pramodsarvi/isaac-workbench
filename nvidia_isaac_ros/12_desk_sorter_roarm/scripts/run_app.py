@@ -6,7 +6,8 @@
   python scripts/run_app.py --backend sim [--headless]             Isaac Sim (GPU box; main-thread stepping)
   python scripts/run_app.py --backend serial --port ... --world camera      real arm + calibrated USB camera
   python scripts/run_app.py --backend mock --world camera --camera synthetic   camera pipeline on a Mac (rendered)
-Options: --policy expert|vla  --world mock|fixed|sim|camera  --camera <index|path|sim|synthetic>  --detector color|owlv2|vlm  --fast (mock: no real-time pacing)  --voice  --ui-port 8790
+  python scripts/run_app.py --backend mock --layout kit --fast   kitting demo: "build repair kit A", "check kit"
+Options: --layout random|kit (mock scenes; kit = config/kits.yaml demo_layout)  --policy expert|vla  --world mock|fixed|sim|camera  --camera <index|path|sim|synthetic>  --detector color|owlv2|vlm  --fast (mock: no real-time pacing)  --voice  --ui-port 8790
 Use ./run.sh, which picks the right Python (env.sh only for sim).
 """
 import argparse
@@ -32,6 +33,8 @@ ap.add_argument("--ui-host", default="127.0.0.1", help="0.0.0.0 to reach the UI 
 ap.add_argument("--ui-port", type=int, default=8790)
 ap.add_argument("--seed", type=int, default=0)
 ap.add_argument("--objects", type=int, default=4, help="mock/sim scene size")
+ap.add_argument("--layout", default="random", choices=["random", "kit"],
+                help="mock/synthetic scene: random (02 sampler) or kit (config/kits.yaml demo_layout)")
 ap.add_argument("--fast", action="store_true", help="mock: no real-time pacing")
 ap.add_argument("--voice", action="store_true", help="enable Whisper speech input (pip install faster-whisper)")
 ap.add_argument("--vlm", action="store_true", help="ask 02's Qwen VLM server when the rule parser finds nothing")
@@ -63,6 +66,18 @@ problems = cell.validate()
 if problems:
     sys.exit("config/cell.yaml: " + "; ".join(problems))
 catalog, heldout = O.load_catalog()
+from desk_sorter.app import kitting, qc  # noqa: E402
+
+kits = kitting.KitBook.load(cell, catalog) if os.path.exists(kitting.KITS_PATH) and cell.trays else None
+
+
+def mock_scene():
+    if args.layout == "kit" and kits is not None:
+        return W.MockWorld(catalog, cell, {n: (v["pos"], O.yaw_quat(float(v.get("yaw", 0.0))))
+                                           for n, v in kits.demo_layout.items()})
+    return W.MockWorld.random(catalog, cell, np.random.default_rng(args.seed), n=args.objects, heldout=heldout)
+
+
 if args.backend == "sim" or world_kind == "sim":
     sim = RoArmSim(seed=args.seed, headless=args.headless, task="objects")
     sim.reset_objects(split="seen", seed=1000 + args.seed)
@@ -70,7 +85,7 @@ if args.backend == "sim" or world_kind == "sim":
 inner = make_backend(args.backend, port=args.port, host=args.host, realtime=not args.fast, sim=sim)
 robot = SafeRobot(inner, {**cell.safety, "watchdog_s": 10.0} if args.backend == "sim" else cell.safety)
 if world_kind == "mock":
-    world = W.MockWorld.random(catalog, cell, np.random.default_rng(args.seed), n=args.objects, heldout=heldout)
+    world = mock_scene()
 elif world_kind == "sim":
     world = W.SimWorld(sim, cell)
 elif world_kind == "camera":
@@ -82,8 +97,7 @@ elif world_kind == "camera":
     mock_world = None
     if args.backend == "mock":     # the mock robot moves MockWorld objects; a synthetic camera renders them
         src = src or "synthetic"
-        mock_world = W.MockWorld.random(catalog, cell, np.random.default_rng(args.seed), n=args.objects,
-                                        heldout=heldout)
+        mock_world = mock_scene()
     world = W.make_camera_world(catalog, cell, cam_cfg, source=src, detector=args.detector, sim=sim,
                                 mock_world=mock_world)
 else:
@@ -100,7 +114,17 @@ if args.voice:
     from desk_sorter.app.voice import WhisperVoice
 
     voice = WhisperVoice()
-app = SorterApp(robot, world, cell, catalog, ex, log, vlm=vlm, threaded=args.backend != "sim")
+inspector = None
+if kits is not None:
+    import yaml  # noqa: E402
+
+    with open(os.path.join(ROOT, "config", "camera.yaml")) as f:
+        inspector = qc.make_inspector(world, cell, catalog, kits.tray, yaml.safe_load(f))
+app = SorterApp(robot, world, cell, catalog, ex, log, vlm=vlm, threaded=args.backend != "sim", kits=kits,
+                inspector=inspector)
+if kits is not None:
+    print(f"[desk_sorter] kits: {', '.join(kits.names())}; QC: {inspector.method if inspector else 'none (no camera)'}",
+          flush=True)
 print(f"[desk_sorter] backend={args.backend} world={world_kind} policy={args.policy} on table: {world.visible()}",
       flush=True)
 print(f"[desk_sorter] run log: {log.path}", flush=True)
