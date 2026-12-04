@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Separate venv + pinned checkpoint for the Alpamayo 2 Edge backend (src/nova_carter/alpamayo_server.py).
+# Separate venv + pinned checkpoint for the Alpamayo 2 Edge backend (src/alpamayo_nav/server.py).
 # x86_64 Linux + CUDA GPU (NVIDIA validates H100). Weights: NVIDIA non-commercial licence. UNRUN.
 #   tools/setup_alpamayo.sh            -> prints the exports to add to your shell
 set -euo pipefail

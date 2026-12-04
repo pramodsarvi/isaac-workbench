@@ -1,5 +1,5 @@
-"""NVIDIA Alpamayo 2 Edge for Robotics as a zero-shot navigation backend: its waypoints -> this project's (v, w) contract.
-Pure numpy (CPU-tested with a fake model); the real model is loaded only in alpamayo_server.py.
+"""NVIDIA Alpamayo 2 Edge for Robotics as a zero-shot navigation backend: its waypoints -> a (v, w) base command.
+Pure numpy (CPU-tested with a fake model); the real model is loaded only in server.py.
 
 Alpamayo (https://huggingface.co/nvidia/Alpamayo2-Edge-Robotics, code github.com/NVlabs/alpamayo2-edge-robotics):
   WaypointPolicy.predict(goal, frames, frame_indices, embodiment="indoor") -> float32[8, 3] of
@@ -18,7 +18,7 @@ import math
 
 import numpy as np
 
-from nova_carter import contract as C
+from alpamayo_nav import contract as C
 
 N_WAYPOINTS = 8
 

@@ -138,15 +138,6 @@ interval. Not covered: `sim_env.py`, `eval.sh`, the GPU.
 steps (batch 2) and saved a checkpoint whose frozen tensors are bit-identical to `lerobot/smolvla_base` (weights really loaded); `policy_server.py`
 loaded it and answered `/act`. Plumbing only: nothing about learning, GPU behaviour or Isaac Sim.
 
-## Zero-shot backend: NVIDIA Alpamayo 2 Edge
-> **Status: CPU-tested with a fake waypoint model (`tests/test_alpamayo.py`, 6 tests incl. integration smoke). The real model has not been loaded.**
-
-`nvidia/Alpamayo2-Edge-Robotics` (reasoning VLA of about 3B parameters, `indoor` embodiment) maps the camera history plus the instruction to 8 body-frame
-waypoints; `src/nova_carter/alpamayo.py` turns them into (v, w) with pure pursuit (spin in place for targets behind / yaw-only plans,
-stop when no motion is planned, always clipped to the contract). `alpamayo_server.py` speaks the same `/reset` `/act` protocol on port
-8772, so `--policy vla` scripts need no changes. Setup: `tools/setup_alpamayo.sh` (own venv, pinned revision). **Weights licence:
-NVIDIA non-commercial, research only.** Hardware: CUDA BF16, validated on H100 / x86_64 Linux.
-
 ## Stages
 - [ ] 0. Host preflight passes (docker + nvidia runtime, Isaac ROS container, matching ROS_DOMAIN_ID)
 - [ ] 1. Scene loads, sensors publish: `logs/topics.md` written, `ros2 topic hz` on stereo images + camera_info
