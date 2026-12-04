@@ -23,3 +23,9 @@ Model fetched and checked in MuJoCo on the Mac. Isaac Sim import, stand check an
 - **2026-12-02** Scaffolded; fetch + MuJoCo check pass on the Mac (0.737 kg, trunk 0.116 m, 14 actuators, demo stand survives 0.15 m/s push). Importer, stand check, ROS 2 bridge written.
 
 ## Known limits and open questions
+
+## Language-commanded VLA (added 2026-12-04)
+- **2026-12-04 Decision: the VLA commands velocity, not joints.** SmolVLA (camera + 12-d state + instruction) outputs a normalised (vx, vy, yaw) command at 10 Hz; the existing RL walking policy tracks it unchanged. Reason: the RL policy is already the robust low-level controller, and a velocity-command interface keeps the VLA's action space tiny (3-d) and transferable. Rejected: VLA emitting joint targets (a 10-16 DoF high-rate regression problem the RL policy already solves).
+- **2026-12-04 Shared code in `../common/vla_cmd`** (spec, language, expert, kinsim mock, episode scoring, rollout, http, lerobot_convert, serve, lab_env, cli); this project adds only `src/*/vla.py` (limits + env glue), `scripts/vla_*.py`, `tools/to_lerobot.py`, `train_vla.sh`, `tests/test_vla.py`, `VLA.md`. Scripts are named `vla_*` because `train.py`/`play.py` already mean the RL stack here.
+- **2026-12-04 Evidence level: CPU only.** Shared tests: 29 pass; project tests: 4 pass. These use a kinematic mock (`--backend kin`). Isaac env, demo collection, LeRobot conversion, SmolVLA training, serving and evaluation are all **unrun**; no success rate for any VLA exists. RL walking policy not trained yet; commands go through `env.cmds.twist`.
+- Open: camera/ball attachment in Isaac Lab (`vla_cmd/lab_env.py`), `--policy.empty_cameras=2` for one camera, the 10 Hz / chunk 5 settings. See `VLA.md` "Unverified".

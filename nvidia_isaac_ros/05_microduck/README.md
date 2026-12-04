@@ -39,3 +39,7 @@ gains the robot **cannot hold a stand without a policy** (MuJoCo: falls in 0.8 s
 - `src/microduck/model.py`: upstream pin, joint names, HOME pose, gain sets (no simulator imports).
 - `scripts/`: `fetch_model.py`, `check_model.py` (MuJoCo), `import_mjcf.py`, `run_sim.py`.
 - `prepare.sh`: all of the above in order. `../common/isaac_ros2.py`: shared ROS 2 graphs.
+
+## Language-commanded VLA (unrun in Isaac)
+SmolVLA reads camera + state + a typed instruction and outputs a velocity command for the existing walking policy. See [VLA.md](VLA.md);
+code in `../common/vla_cmd` and `scripts/vla_*.py`. CPU-tested on a mock only. Try the mock: `python scripts/vla_evaluate.py --backend kin --policy scripted --episodes 20`.

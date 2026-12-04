@@ -62,3 +62,10 @@ pollen-robotics/microduck_rl (pinned commit) ──► fetch MJCF + meshes ─�
 | Isaac Lab env + training | written, **not run** |
 
 Files: `src/microduck/`, `scripts/`, `prepare.sh`, `README.md`, `HANDOFF.md`, `../common/`.
+
+## Language control with a VLA (added 2026-12-04, unrun in Isaac)
+A typed instruction ("walk forward", "turn left", "go to the red ball") plus the front camera and a 12-number state go to SmolVLA,
+which outputs a body velocity command every 0.1 s. The walking policy trained above follows that command exactly as it did in
+training; the VLA never touches joints. Demonstrations come from a scripted command generator that knows the true ball positions;
+evaluation scores 100 fresh scenes (success rate with 95% interval) against a scripted upper bound and a stand-still floor.
+Details and status: `VLA.md`. Only the plumbing is tested (on a CPU mock); no model has been trained or evaluated.

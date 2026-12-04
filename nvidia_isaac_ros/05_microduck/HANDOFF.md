@@ -28,3 +28,8 @@ State on 2026-12-02. Read `HISTORY.md` and `README.md` too.
 - Do not train or judge balance with `--gains demo`.
 - Do not pip-install into the Isaac Sim conda env; MuJoCo lives in `../../.venv-mujoco` (prepare.sh creates it).
 - Bumping upstream: change `COMMIT` in `model.py`, re-run `prepare.sh`; `check_model.py` fails loudly if joints or HOME changed.
+
+## UPDATE 2026-12-04: language-commanded VLA (read VLA.md)
+Written, **never run in Isaac**: instruction -> SmolVLA -> (vx, vy, yaw) -> existing RL walking policy. RL walking policy not trained yet; commands go through `env.cmds.twist`.
+CPU-tested only on a mock (`python scripts/vla_evaluate.py --backend kin --policy scripted`; `python -m pytest tests/test_vla.py` and `../common/vla_cmd/tests`).
+Next on the GPU box: (1) make sure the RL policy exists; (2) `python scripts/vla_evaluate.py --headless --policy scripted --episodes 20` to shake out `vla_cmd/lab_env.py` (camera/ball/reset API fixes expected); (3) collect, convert, `./train_vla.sh start`, serve, evaluate (`--policy scripted`/`zero`/`server`, and `--split heldout`). Gotcha: run pytest per project dir (two `test_vla.py` files share a basename).
