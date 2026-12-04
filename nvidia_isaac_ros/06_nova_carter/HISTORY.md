@@ -5,6 +5,7 @@ stage or change of direction, and keep "Current process" up to date. Gotchas and
 Workbench-wide decisions: [../../HISTORY.md](../../HISTORY.md).
 
 ## Current process
+**2026-12-05: Alpamayo 2 Edge (NVIDIA, zero-shot waypoint VLA) added as a second VLA backend (`alpamayo.py`, `alpamayo_server.py`); CPU tests 40/40 incl. 4 integration smoke tests with a fake waypoint model. Real model never loaded (needs H100-class GPU).**
 **2026-12-04: a language-conditioned VLA pipeline ("go to the red box" -> SmolVLA -> v, w) is written and CPU-tested (27 new
 tests, 34 total) but has not run in Isaac Sim, and no model has been trained or evaluated.** Next: HANDOFF "VLA pipeline".
 Stage 1 code is written but has not run. Next: host preflight, `--list-topics`, `ros2 topic hz`, then cuVSLAM (HANDOFF).
@@ -43,6 +44,15 @@ Stage 1 code is written but has not run. Next: host preflight, `--list-topics`, 
   without a model; the scripted expert is the ceiling.
 
 ## Timeline
+- **2026-12-05** Alpamayo 2 Edge for Robotics (`nvidia/Alpamayo2-Edge-Robotics`, code NVlabs/alpamayo2-edge-robotics) added as a
+  zero-shot backend behind the same `/act` protocol: `src/nova_carter/alpamayo.py` (frame history + pure-pursuit waypoints -> (v, w), clipped
+  to the contract), `alpamayo_server.py` (port 8772, so `vla_run.py`/`vla_evaluate.py --policy vla` work unchanged), `tools/setup_alpamayo.sh`
+  (own venv, revision pinned 6331662). Why a separate venv: its torch 2.8 / transformers 5.17 pins. Why nova_carter first: indoor embodiment
+  = text instruction -> body-frame waypoints, the closest fit; other wheeled/legged projects can reuse `waypoints_to_cmd`. Licence: weights
+  NON-COMMERCIAL (research only), code Apache 2.0, so it must not ship in the real-world apps. CPU tests 40/40 (6 new; integration smoke
+  = FakeNavSim -> HTTP -> adapter -> sim on clear-corridor layouts, plus the seeded eval protocol vs the fake_policy baseline). Finding: on the
+  seeded eval layouts every camera-only fake policy (fake_policy 0/12, fake Alpamayo 2/12) hits the static crates, which the fake renderer does
+  not draw. Real model, GPU, Isaac Sim: not run.
 - **2026-12-04** VLA pipeline added (contract, task, planner, expert, rollout, dataset, evalkit, policy_http, policy_server,
   fake_sim, sim_env; scripts vla_collect/vla_evaluate/vla_run; tools to_lerobot/check_vla_env; train.sh, eval.sh; `run.sh` takes a
   script name). CPU tests 34/34 (27 new + 7 existing) on the Mac. In the fake sim the expert (incl. the search spin) reaches the named pillar on 80/80

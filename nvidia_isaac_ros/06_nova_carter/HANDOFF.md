@@ -1,5 +1,13 @@
 # HANDOFF: nova_carter
 
+## UPDATE 2026-12-05: Alpamayo 2 Edge zero-shot backend (CPU-tested only)
+`src/nova_carter/alpamayo_server.py` serves NVIDIA's waypoint VLA on the SmolVLA protocol/port. On the GPU box:
+1. `tools/setup_alpamayo.sh` (x86_64 Linux, CUDA BF16; NVIDIA validates H100 only) and add the printed exports.
+2. `$ALPAMAYO_VENV/bin/python src/nova_carter/alpamayo_server.py` (`--attn sdpa` if flash-attn fails on a non-Hopper GPU).
+3. `./run.sh scripts/vla_run.py --policy vla`, then `./eval.sh` style evaluation with `--policy vla`, and compare to SmolVLA and the expert.
+Gotchas: weights are NON-COMMERCIAL; replans every 10 Hz step (inference latency unmeasured, may be slower than 10 Hz);
+the pure-pursuit gains (`waypoints_to_cmd`) are untuned for the real Carter; `history_frame_indices` semantics are assumed monotone.
+
 ## UPDATE 2026-12-04: VLA pipeline ("go to the red box"), written on a Mac, **nothing run in Isaac Sim, nothing trained**
 Independent of the Isaac ROS stages below (no ROS needed). Read README "Language-conditioned VLA". CPU tests: 34/34
 (`python -m pytest tests`, numpy + pillow + pytest; 27 are VLA, 7 pre-existing). A real `LeRobotDataset` export of fake-sim demos

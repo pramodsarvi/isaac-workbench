@@ -18,3 +18,4 @@ _out*/
 # exported policy weights (large): keep out of git
 nvidia_isaac_ros/02_roarm_m2s_pick/policies/*/
 nvidia_isaac_ros/02_roarm_m2s_pick/policies/active
+.work/
