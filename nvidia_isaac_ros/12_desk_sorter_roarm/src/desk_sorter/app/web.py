@@ -2,7 +2,7 @@
 
   GET  /                 page: text box, queue, live status, history, E-STOP, camera snapshot
   GET  /status           JSON status
-  GET  /snapshot.png     camera image (mock: top-down map; sim: scene camera; real: placeholder until a camera exists)
+  GET  /snapshot.png     camera image (mock: top-down map; sim: scene camera; camera world: annotated table-camera frame; fixed: placeholder)
   POST /request          {"text": "put the marker in bin 2"}  -> plan / clarification
   POST /estop            latch the e-stop          POST /reset_estop        POST /home       POST /clear
   POST /voice            raw audio body (wav/webm) -> transcribed + submitted; only with --voice (faster-whisper)

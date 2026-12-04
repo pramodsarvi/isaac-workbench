@@ -1,0 +1,4 @@
+# Optional: OWLv2 open-vocabulary detector (CPU OK, ~2.3 s/image on a Mac). Model downloads ~620 MB on first use.
+-r requirements.txt
+torch
+transformers>=4.47

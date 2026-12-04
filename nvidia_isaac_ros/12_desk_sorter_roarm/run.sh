@@ -4,6 +4,8 @@
 #   ./run.sh --backend serial --port /dev/cu.usbserial-XXXX     real RoArm-M2-S over USB   (run tools/probe_roarm.py first)
 #   ./run.sh --backend http --host 192.168.4.1                   real RoArm-M2-S over Wi-Fi
 #   ./run.sh --backend sim --headless [--policy vla]             Isaac Sim (GPU box: sources ../../env.sh)
+#   ./run.sh --backend serial --port ... --world camera          real arm + calibrated table camera (config/camera.yaml)
+#   ./run.sh --world camera --fast                               Mac demo: mock robot, rendered camera, colour detector
 # Python: $PYTHON, else ./.venv/bin/python (README "Setup on a Mac"), else python3.
 set -e
 cd "$(dirname "$0")"

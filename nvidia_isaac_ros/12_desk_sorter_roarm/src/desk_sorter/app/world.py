@@ -5,7 +5,8 @@ The scripted expert needs object poses (privileged in sim); "can't find X" and t
   SimWorld    02's RoArmSim ground truth (GPU box)
   FixedWorld  real arm without perception: objects on measured spots (cell.yaml fixed_layout); results unknown
               -> outcome "unverified", the operator scores trials with eval/record_trial.py.
-A camera-based real world (detector + table-plane unprojection, or 02's Qwen grounding) is NOT built yet.
+  CameraWorld fixed table camera (USB webcam, replay, synthetic, or the Isaac scene camera) + a vision Detector:
+              poses from the image (ArUco-calibrated table plane), results verified after each pick.
 """
 import struct
 import zlib
@@ -223,3 +224,168 @@ class FixedWorld(World):
 
     def observe(self):
         raise RuntimeError("FixedWorld has no camera: VLA policies need a camera world (not built yet)")
+
+
+class CameraWorld(World):
+    """Poses from a calibrated table camera + detector (desk_sorter.vision). Used with the real arm (or mock/sim).
+
+    locate(name): fresh frame -> detector -> choose(): ok -> (x, y, rest_z), yaw | not_found | ambiguous (two
+                  candidates within the margin: explain() asks the user which one).
+    where(name):  re-detects after the pick: a bin id if it is seen inside a bin, "table" if still on the table,
+                  "gone" if it is not seen anywhere. bins_visible: false in camera.yaml (bins outside the image)
+                  makes the executor report "gone" as unverified instead of failed.
+    Detections are cached until the arm moves (update()) or `max_age_s` passes. Isaac cameras are read only on the
+    main thread; other threads (web UI) get the last frame.
+    """
+
+    def __init__(self, catalog, cell, camera, model, detector, cfg=None, on_update=None):
+        import threading
+
+        self.catalog, self.cell, self.camera, self.model, self.detector = catalog, cell, camera, model, detector
+        cfg = dict(cfg or {})
+        self.bins_visible = bool(cfg.get("bins_visible", True))
+        self.max_age = float(cfg.get("max_age_s", 2.0))
+        self.frames = max(1, int(cfg.get("frames_per_scan", 1)))
+        self.names = [n for n in (cfg.get("objects") or catalog) if n in catalog]
+        self.on_update = on_update
+        self.frame, self.dets, self.t, self.dirty = None, [], 0.0, True
+        self.issue = {}              # name -> user-facing sentence (not found / ambiguous)
+        self.last_status = {}
+        self.highlight = None
+        self.lock = threading.RLock()
+
+    def _can_read(self):
+        if not getattr(self.camera, "main_thread_only", False):
+            return True
+        import threading
+
+        return threading.current_thread() is threading.main_thread()
+
+    def scan(self, force=False):
+        import time
+
+        with self.lock:
+            stale = self.dirty or time.time() - self.t > self.max_age or self.frame is None
+            if (force or stale) and self._can_read():
+                for _ in range(self.frames):        # last of N frames (lets auto-exposure / motion settle)
+                    self.frame = self.camera.read()
+                self.dets = self.detector.detect(self.frame, self.names)
+                self.t, self.dirty = time.time(), False
+            return self.dets
+
+    def _choose(self, name, fresh=False):
+        from desk_sorter.vision.detect import choose
+
+        return choose(self.scan(force=fresh), name, self.detector.min_score, self.detector.margin)
+
+    def _on_table(self, d):
+        return self.cell.bin_of(d.table_xy) is None
+
+    def locate(self, name):
+        if name not in self.catalog:
+            return None
+        status, c = self._choose(name, fresh=True)     # always a fresh frame before deciding where to grasp
+        self.last_status[name] = (status, c)
+        self.highlight = name
+        if status == "ok" and self._on_table(c[0]):
+            self.issue.pop(name, None)
+            d = c[0]
+            return np.r_[d.table_xy, O.rest_z(self.catalog[name])], O.yaw_quat(d.yaw)
+        if status == "ambiguous":
+            a, b = c
+            self.issue[name] = (f"I see two things that could be the {name} (at x={a.table_xy[0]:.2f} "
+                                f"y={a.table_xy[1]:.2f} and x={b.table_xy[0]:.2f} y={b.table_xy[1]:.2f}, scores "
+                                f"{a.score:.2f}/{b.score:.2f}). Which one? Move the other away and ask again.")
+        elif status == "ok":
+            self.issue[name] = f"The {name} is already in bin {self.cell.bin_of(c[0].table_xy)}."
+        else:
+            best = f" (best guess score {c[0].score:.2f})" if c else ""
+            self.issue[name] = f"I can't find the {name}{best}"
+        return None
+
+    def explain(self, name):
+        return self.issue.get(name)
+
+    def visible(self):
+        from desk_sorter.vision.detect import best_per_blob
+
+        dets = [d for d in best_per_blob(self.scan()) if d.score >= self.detector.min_score and self._on_table(d)]
+        return sorted({d.name for d in dets}, key=self.names.index)
+
+    def where(self, name):
+        status, c = self._choose(name)
+        if status in ("ok", "ambiguous") and c:
+            b = self.cell.bin_of(c[0].table_xy)
+            return b if b is not None else "table"
+        return "gone"
+
+    def update(self, q):
+        self.dirty = True
+        if self.on_update is not None:
+            self.on_update(q)
+
+    def observe(self):
+        raise RuntimeError("CameraWorld has a fixed table camera only: 02's VLA also needs the wrist camera")
+
+    def annotated(self):
+        from desk_sorter.vision.detect import annotate, best_per_blob
+
+        with self.lock:
+            if self.frame is None:
+                self.scan()
+            if self.frame is None:
+                return None
+            return annotate(self.frame, best_per_blob(self.dets), self.model, self.cell, self.highlight)
+
+    def snapshot_png(self, max_w=640):
+        import cv2
+
+        try:
+            if self._can_read() and self.dirty:
+                self.scan()
+            img = self.annotated()
+        except Exception:
+            img = None
+        if img is None:
+            return World.snapshot_png(self)
+        if img.shape[1] > max_w:
+            img = cv2.resize(img, (max_w, int(img.shape[0] * max_w / img.shape[1])), interpolation=cv2.INTER_AREA)
+        return png_bytes(img)
+
+
+def make_camera_world(catalog, cell, cam_cfg, source=None, detector=None, sim=None, mock_world=None):
+    """Build a CameraWorld from config/camera.yaml (dict). source / detector override the config (CLI).
+    mock_world: a MockWorld whose state a synthetic camera renders (Mac demo, tests)."""
+    from desk_sorter.vision import camera as C
+    from desk_sorter.vision import detect as D
+    from desk_sorter.vision import synthetic as Syn
+    from desk_sorter.vision.geometry import CameraModel
+
+    src = source or cam_cfg.get("source") or {"kind": "opencv", "index": 0}
+    kind = src if isinstance(src, str) else src.get("kind")
+    dcfg = dict(cam_cfg.get("detector") or {})
+    dcfg.setdefault("colors", cam_cfg.get("colors") or {})
+    render = None
+    if kind == "synthetic":
+        if mock_world is None:
+            raise ValueError("synthetic camera needs the mock world")
+        model = CameraModel.look_at(**(cam_cfg.get("synthetic_camera") or
+                                       {"eye": (0.02, -0.02, 0.62), "target": (0.10, 0.0, 0.0)}))
+        seed = [0]
+
+        def render():
+            seed[0] += 1
+            held = {mock_world.held} if mock_world.held else set()
+            return Syn.render(model, {n: (p, q) for n, (p, q) in mock_world.pose.items()}, catalog, cell,
+                              dcfg["colors"], seed=seed[0], hidden=held | set(mock_world.hidden))
+    elif kind == "sim":
+        model = C.SimCamera.model()
+    else:
+        model = CameraModel.from_dict(cam_cfg)
+        if not cam_cfg.get("calibrated") or not model.calibrated:
+            raise SystemExit("config/camera.yaml is not calibrated: run tools/calibrate_camera.py (README, "
+                             "'Camera') or use --camera synthetic with the mock backend")
+    cam = C.make_camera(src, sim=sim, synthetic_render=render)
+    det = D.make_detector(detector or dcfg.get("backend", "color"), model, catalog, dcfg)
+    on_update = mock_world.update if mock_world is not None else None
+    return CameraWorld(catalog, cell, cam, model, det, cam_cfg.get("verify") or {}, on_update=on_update)

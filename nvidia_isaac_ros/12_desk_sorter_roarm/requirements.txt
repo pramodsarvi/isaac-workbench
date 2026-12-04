@@ -7,3 +7,6 @@ usd-core         # pxr: 02's expert imports roarm.scene (pip wheel, no Isaac nee
 pyserial         # real arm over USB (RoArmSerial)
 pytest           # tests
 # optional:  faster-whisper (./run.sh --voice; needs ffmpeg for browser audio)
+opencv-contrib-python-headless   # cv2 + cv2.aruco: table camera, calibration, colour detector (--world camera)
+pillow           # PDF of the ArUco sheet; OWLv2 input
+# optional open-vocabulary detector (--detector owlv2): pip install -r requirements-vision.txt

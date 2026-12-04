@@ -4,7 +4,9 @@ Outcomes (tasks.py): success | failed | not_found ("I can't find the X") | wrong
   * not_found:    world.locate() has no pose for the object (before the first attempt, or after a failed one)
   * wrong_object: some OTHER object ended up in a bin during this pick (never retried: stop and tell the user)
   * retry:        object still on the table after an attempt -> locate again and try once more (cell executor.retries)
-  * unverified:   the world cannot see results (FixedWorld on the real arm without a camera)
+  * unverified:   the world cannot see results (FixedWorld on the real arm without a camera; CameraWorld when the
+                  object left the table but the bins are outside the camera image)
+  * CameraWorld.explain(name) supplies the not_found sentence ("can't find" / "two candidates: which one?").
 VLA is used only when policy == "vla" and the bin has `vla: true`; otherwise the scripted expert (noted in the result).
 """
 import time
@@ -113,7 +115,8 @@ class Executor:
             if pose is None:
                 where = self.world.where(task.object) if task.object in getattr(self.world, "pose", {}) else None
                 if attempt == 0:
-                    return done(T.NOT_FOUND, f"I can't find the {task.object}")
+                    why = getattr(self.world, "explain", lambda n: None)(task.object)
+                    return done(T.NOT_FOUND, why or f"I can't find the {task.object}")
                 return done(T.FAILED, f"lost the {task.object} after attempt {attempt} (now: {where})")
             res["attempts"] = attempt + 1
             self.on_progress({"phase": "picking", "object": task.object, "bin": task.bin, "attempt": attempt + 1})
@@ -132,9 +135,12 @@ class Executor:
                 return done(T.ERROR, f"{type(e).__name__}: {e}")
             if self.robot.estopped:
                 return done(T.ESTOPPED, getattr(self.robot, "estop_reason", "") or "e-stop")
-            moved = [n for n, w in others.items() if self.world.where(n) != w and isinstance(self.world.where(n), int)]
+            now = {n: self.world.where(n) for n in others}
+            moved = [n for n, w in others.items() if now[n] != w and (isinstance(now[n], int) or
+                                                                     (w == "table" and now[n] == "gone"))]
             if moved:
-                return done(T.WRONG_OBJECT, f"put {', '.join(moved)} in a bin instead of the {task.object}")
+                return done(T.WRONG_OBJECT, f"moved {', '.join(f'{n} (now: {now[n]})' for n in moved)} instead of "
+                                              f"the {task.object}")
             where = self.world.where(task.object)
             if where is None:
                 if hasattr(self.world, "mark_done"):
@@ -142,6 +148,9 @@ class Executor:
                 return done(T.UNVERIFIED, "no camera: check the bin and score the trial by hand")
             if where == task.bin:
                 return done(T.SUCCESS)
+            if where == "gone" and not getattr(self.world, "bins_visible", True):
+                return done(T.UNVERIFIED, f"the {task.object} left the table; the bins are outside the camera "
+                                          "image: check the bin and score the trial by hand")
             self.log.event("pick_retry", object=task.object, attempt=attempt + 1, where=where)
         return done(T.FAILED, f"{task.object} not in {b.label()} after {res['attempts']} attempts")
 

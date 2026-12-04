@@ -1,0 +1,44 @@
+# Table camera for `--world camera`. Written/updated by tools/calibrate_camera.py; hand-edit `source`, `detector`,
+# `colors` and `verify`. Frame: ROBOT BASE FRAME (metres, z = 0 = table top), same as cell.yaml.
+calibrated: false              # set true by calibrate_camera.py extrinsics; CameraWorld refuses to run before that
+
+source:                        # kind: opencv (USB webcam) | replay (path: folder/video) | sim | synthetic
+  kind: opencv
+  index: 0                     # macOS: 0 = built-in/first camera; Linux: 0 or "/dev/video2"
+  width: 1920
+  height: 1080
+  fps: 30
+  fourcc: MJPG                 # most UVC webcams give 1080p30 only as MJPG
+  autofocus: false             # focus changes shift the image: fix focus, then calibrate
+  warmup_frames: 10
+
+image_size: [1920, 1080]
+homography: null               # table (x, y, 1) -> pixel; from ArUco markers
+intrinsics: null               # {K, dist}: from a checkerboard (optional; enables unprojecting at object height)
+extrinsics: null               # {R, t} world -> camera (needs intrinsics)
+board: config/aruco_board.yaml # from tools/make_aruco_sheet.py
+
+detector:
+  backend: color               # color | owlv2 | vlm
+  min_score: 0.5               # below -> "I can't find the X"
+  ambiguity_margin: 0.15       # two blobs within this score of each other -> ask the user which one
+  unproject_height: 0.5        # footprint plane = this fraction of the object height (full model only)
+  min_blob_px: 40
+  table_roi: null              # [xmin, xmax, ymin, ymax] robot frame; ignore detections outside (e.g. your hands)
+  owlv2_model: google/owlv2-base-patch16-ensemble   # Apache-2.0, ~620 MB download on first use
+  owlv2_min_score: 0.15
+  vlm_server: http://127.0.0.1:8767                 # 02's Qwen2.5-VL server (GPU box)
+
+colors:                        # colour class for objects whose catalog groups name no colour
+  marker: black
+
+verify:
+  bins_visible: true           # bins inside the image: "in bin N" is verified; false -> left-the-table = unverified
+  max_age_s: 2.0               # re-detect at least this often
+  frames_per_scan: 2           # read N frames, use the last (USB webcams buffer one stale frame)
+
+synthetic_camera:              # the rendered camera of the Mac demo (--backend mock --world camera)
+  eye: [0.0, -0.02, 0.62]
+  target: [0.03, 0.0, 0.0]
+  image_size: [960, 960]
+  hfov_deg: 70

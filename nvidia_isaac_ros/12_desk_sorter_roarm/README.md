@@ -10,7 +10,9 @@ and the SmolVLA/Qwen servers. It is **imported, not copied** (`src/desk_sorter/p
 on `sys.path`).
 
 **Status (2026-12-04): no hardware, no GPU yet.** The app, the safety layer, the mock robot and world, the planner,
-the executor, the web UI and the eval tooling run on a Mac, with 52 CPU tests passing. The real-arm driver follows
+the executor, the web UI, the eval tooling and the camera perception pipeline (ArUco table calibration,
+colour/OWLv2/VLM detectors, `CameraWorld` with verify-after-pick) run on a Mac, with 82 CPU tests passing (+1 optional
+OWLv2 test). No real camera image has been processed yet. The real-arm driver follows
 Waveshare's firmware source but has **never been sent to an arm**. The Isaac Sim path has **never run**. See
 [HANDOFF.md](HANDOFF.md).
 
@@ -34,9 +36,10 @@ Waveshare's firmware source but has **never been sent to an arm**. The Isaac Sim
 ```bash
 cd nvidia_isaac_ros/12_desk_sorter_roarm
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt   # numpy scipy pyyaml usd-core pyserial pytest
-.venv/bin/python -m pytest -q tests                                  # 52 tests, ~15 s
+.venv/bin/python -m pytest -q tests                                  # 82 tests (+1 optional OWLv2), ~25 s
 ./run.sh                                     # = ./run.sh --backend mock; open http://127.0.0.1:8790
 ./run.sh --fast --objects 5 --seed 3         # no real-time pacing, 5 random objects
+./run.sh --world camera --fast                # camera pipeline: rendered table camera + colour detector, verified picks
 ```
 `usd-core` is needed because 02's expert imports `roarm.scene` (pxr). It is a pip wheel and does not need Isaac.
 The mock world is a small simulation: an object follows the claw when the claw closes on it, and drops where the claw
@@ -49,7 +52,8 @@ opens. Results are therefore checked, not assumed. The camera panel shows a top-
 ./run.sh --backend http --host 192.168.4.1                # real arm over Wi-Fi (join the arm's AP, or use its LAN IP)
 ./run.sh --backend sim --headless [--policy vla]          # Isaac Sim on the GPU box (sources ../../env.sh)
 ```
-Other options: `--policy expert|vla`, `--world mock|fixed|sim`, `--vlm` (ask 02's Qwen server when the rules find
+Other options: `--policy expert|vla`, `--world mock|fixed|sim|camera`, `--camera <index|path|sim|synthetic>`,
+`--detector color|owlv2|vlm`, `--vlm` (ask 02's Qwen server when the rules find
 nothing), `--voice` (Whisper: `pip install faster-whisper`), `--ui-host 0.0.0.0` (open the UI from a phone).
 
 **Real arm before the camera exists:** use `--world fixed`, the default for serial and http. Put objects on the spots
@@ -73,15 +77,18 @@ pick_result, safety_violation, estop, queue_cleared.
 | Waveshare **RoArm-M2-S** (or M2-Pro: same geometry and firmware, metal servos) | the arm; ESP32 board, USB + Wi-Fi JSON control | $170-200 (Pro ~$260-300) |
 | 12 V power supply (check whether the kit includes one; 12 V / 5 A) | servos | $0-15 |
 | USB cable for the ESP32 board (check the port type on arrival) | serial control, firmware updates | $5 |
-| Scene camera: 1080p USB webcam + small tripod or clamp arm | VLA `camera1`, the "where is it" view | $25-45 |
+| **Table camera: 1080p USB webcam** (UVC, manual/fixed focus, MJPG 1080p30; e.g. Logitech C920/C922-class ~$50-70, generic 1080p ~$20-35) | `--world camera`: finds objects, verifies picks; also VLA `camera1` | $20-70 |
+| Camera mount: desk clamp arm / overhead boom with 1/4" screw (camera 45-65 cm above the table, looking down) | fixed pose: calibration is only valid while the camera does not move | $15-30 |
+| Print + card: the ArUco sheet (`config/aruco_sheet.pdf`, A4) glued to stiff card; optional 9x6 checkerboard (25 mm) on card | table calibration; intrinsics | $0-5 |
 | Wrist camera: mini USB camera module (2 MP, ~90° FOV) + 3D-printed or zip-tied mount on the forearm | VLA `camera2`; 02's sim puts it 10 cm behind the jaw tips | $20-40 |
 | 3 small bins/trays (~12-15 cm, low walls under 5 cm) | bins 1-3 | $10-15 |
 | C-clamp or heavy base plate | the arm must not tip or slide | $10 |
 | Objects matching 02's catalog: fake lemon/banana/strawberry/plum, marker, golf ball, foam brick, dice, 3.5 cm coloured cubes, small cans | seen/unseen objects | $15-30 |
 | Tape measure + painter's tape | measure the cell, mark object spots | $5 |
-| **Total** | | **~$260-400** |
+| **Total** | | **~$280-470** |
 
-The VLA takes two images (scene + wrist), so buy **two cameras**. Camera code is not written yet (see HANDOFF).
+The VLA takes two images (scene + wrist), so buy **two cameras** eventually. The table camera alone is enough for
+the expert + `--world camera` (perception, verification). The wrist camera is only needed for the VLA.
 
 ## Configuration
 - `config/cell.yaml`: bins (id, names, centre and size in the robot base frame, drop height, whether a VLA may serve
@@ -90,6 +97,31 @@ The VLA takes two images (scene + wrist), so buy **two cameras**. Camera code is
   of the object area.
 - `config/calibration.yaml`: `real = sign * sim + offset` per joint. The defaults come from reading the firmware
   source and are **UNVERIFIED**. `tools/calibrate.py` measures them.
+
+## Camera (`--world camera`)
+A fixed USB webcam looks at the table. A printed ArUco sheet maps the table plane to the robot base frame, so a
+pixel becomes (x, y) in metres. A detector finds the named object; the expert grasps it along its long axis (yaw from
+the footprint's minimum-area rectangle). After the pick the camera checks where it went: in the bin = **success**
+(verified, not "unverified"), still on the table = retry, vanished = failed (or unverified if the bins are outside the
+image), another object moved = wrong_object. Two similar candidates -> it asks which one.
+```bash
+pip install -r requirements.txt                       # opencv-contrib-python-headless (cv2.aruco)
+python tools/make_aruco_sheet.py --origin 0.20 -0.03  # config/aruco_sheet.pdf + aruco_board.yaml; print at 100 %
+# optional (angled camera): checkerboard intrinsics
+python tools/calibrate_camera.py capture --out logs/checker --count 20
+python tools/calibrate_camera.py intrinsics --images logs/checker --pattern 9 6 --square 0.025
+python tools/calibrate_camera.py extrinsics          # sheet on the table at its origin -> camera.yaml calibrated
+python tools/calibrate_camera.py check               # any time later: error in mm at the markers
+./run.sh --backend serial --port /dev/cu.usbserial-XXXX --world camera
+```
+| Detector | What it finds | Speed (Mac CPU) | Licence |
+|---|---|---|---|
+| `color` (default) | 02 catalog objects with a distinct colour: 4 cubes, 2 cans, orange ball, strawberry/plum/foam brick (red, told apart by size/shape), banana/lemon (yellow), marker (black). Not the white golf ball or dice | ~20 ms (960x960) | own code, OpenCV Apache-2.0 |
+| `owlv2` | anything nameable (open vocabulary): `pip install -r requirements-vision.txt` | ~2.3 s per image (960x960, measured, any number of names) | model `google/owlv2-base-patch16-ensemble` Apache-2.0 |
+| `vlm` | 02's Qwen2.5-VL-3B server (GPU box), one request per name | GPU: ~1 s/name (est.) | Qwen2.5-VL-3B: Qwen research licence (check before commercial use) |
+
+Settings in `config/camera.yaml`: source (webcam index, 1920x1080 MJPG, fixed focus), detector thresholds
+(`min_score`, `ambiguity_margin`), `table_roi`, `colors` (marker = black), `verify.bins_visible`.
 
 ## Real arm, first day
 `tools/probe_roarm.py` (read-only, then one 3° guarded move), then `tools/calibrate.py`, then `tools/calibrate.py
@@ -110,15 +142,17 @@ summary steps, and reports success with a Wilson 95% CI and the wrong-object rat
 ```
 src/desk_sorter/robot/   base.py (RobotBackend), mock.py, sim.py, roarm_protocol.py (THE command table),
                          roarm_real.py (serial/HTTP), calibration.py, safety.py (SafeRobot, watchdog)
-src/desk_sorter/app/     tasks.py (Cell, Bin, PickTask, outcomes), parser.py, world.py (Mock/Sim/Fixed), policy.py
+src/desk_sorter/app/     tasks.py (Cell, Bin, PickTask, outcomes), parser.py, world.py (Mock/Sim/Fixed/Camera), policy.py
                          (expert->bin, VLA client), executor.py, service.py (queue), web.py (UI), voice.py, runlog.py
+src/desk_sorter/vision/  camera.py (webcam/replay/synthetic/sim), geometry.py (CameraModel), aruco_board.py,
+                         detect.py (color/owlv2/vlm, choose), synthetic.py (test renders)
 src/desk_sorter/stats.py Wilson CI, split summary, exit criteria
 scripts/                 run_app.py (the app), sim_e2e.py (app end to end in Isaac Sim)
-tools/                   probe_roarm.py, calibrate.py
+tools/                   probe_roarm.py, calibrate.py, make_aruco_sheet.py, calibrate_camera.py
 eval/                    PROTOCOL.md, record_trial.py, trials/ (results: commit them)
 gpu/                     RUNBOOK.md, run_all.sh
-config/                  cell.yaml, calibration.yaml
-tests/                   CPU tests (52)
+config/                  cell.yaml, calibration.yaml, camera.yaml, aruco_board.yaml, aruco_sheet.{pdf,png}
+tests/                   CPU tests (82 + 1 optional OWLv2)
 ```
 
 ## Stages
@@ -126,5 +160,5 @@ tests/                   CPU tests (52)
 - [x] 2. Real-arm driver + command table + probe/calibration tools (written from firmware source; **not run on hardware**)
 - [ ] 3. GPU box: `gpu/run_all.sh` (expert bound, collect, train, 3-split eval, app e2e in Isaac Sim)
 - [ ] 4. Hardware day: probe, calibrate, fixed-spot picks with the expert
-- [ ] 5. Cameras + real perception world (detector or Qwen grounding + table-plane unprojection)
+- [~] 5. Cameras + real perception world: written and CPU-tested on rendered images (ArUco calibration, colour/OWLv2/VLM detectors, CameraWorld verify-after-pick); **not run with a real camera**
 - [ ] 6. Real teleop demos, mixed sim+real training, 3x20 real trials (exit: >= 80% seen, < 5% wrong object)

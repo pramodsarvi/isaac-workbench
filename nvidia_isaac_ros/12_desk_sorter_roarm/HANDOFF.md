@@ -18,10 +18,12 @@ CPU has been run. Everything else is written but has never run.
 | `SimRobot`, `SimWorld`, `scripts/sim_e2e.py`, `run_app.py --backend sim` | **never run** (no Isaac on the Mac) | `gpu/run_all.sh` step 7 |
 | `gpu/run_all.sh` | `bash -n` and `DRY_RUN=1` checked on the Mac; **never run for real** | |
 | Voice (faster-whisper) | written, **not tested** (optional) | |
-| Camera-based real world (perception) | **not built** | stage 5 |
+| Camera perception: sources, ArUco table calibration, colour/OWLv2/VLM detectors, `CameraWorld` + verify-after-pick, web snapshot | **verified on CPU with rendered images only**; never seen a real webcam frame | `tests/test_vision.py`; mock app `./run.sh --world camera --fast` run 2026-12-04 (lemon -> bin 2 verified success; golf ball -> "can't find") |
+| OWLv2 detector | one real inference on the Mac CPU: **2.3-2.8 s** per 960x960 image (1-15 names, `owlv2-base-patch16-ensemble`, transformers 5.26, torch CPU); blue/red cube found within 3 mm; a flat yellow banana render was **not** found; grey bins scored 0.43-0.48 as "blue cube" | `DESK_SORTER_OWLV2=1 pytest -k owlv2` |
 
-CPU tests: `python -m pytest -q tests`. **52 passed** in ~15 s (Python 3.12 venv with requirements.txt). They need
-numpy, scipy, pyyaml and usd-core.
+CPU tests: `python -m pytest -q tests`. **82 passed, 1 skipped** in ~25 s (Python 3.12 venv with requirements.txt). They
+need numpy, scipy, pyyaml, usd-core and opencv-contrib-python-headless (vision tests skip without cv2.aruco). The
+skipped one is the OWLv2 inference test: `pip install -r requirements-vision.txt` and `DESK_SORTER_OWLV2=1`.
 
 ## Assumptions about the Waveshare JSON protocol (verify first!)
 Source: Waveshare firmware `github.com/waveshareteam/roarm_m2`, `RoArm-M2_example/json_cmd.h` + `RoArm-M2_module.h`
@@ -76,6 +78,26 @@ the M2-S is bought.
 10. Set `VERIFIED_ON_HARDWARE = True` in `roarm_protocol.py`, record the firmware version and the probe report
     (`logs/probe_*.json`) here, then commit.
 
+### Camera, first day (after step 8 works with `--world fixed`)
+11. Mount the webcam 45-65 cm above the table, looking down at the object area **and the bins** (then
+    `verify.bins_visible: true`). Tighten everything: the calibration is only valid while the camera stays put.
+    Disable autofocus (`autofocus: false`; on macOS some webcams ignore it: use the vendor tool to lock focus).
+12. `python -c "import cv2; c=cv2.VideoCapture(0); print(c.read()[0], c.get(3), c.get(4))"`: True and 1920x1080
+    (fix `source.index`/size in `config/camera.yaml`; macOS asks for camera permission for the terminal).
+13. `python tools/make_aruco_sheet.py --origin 0.20 -0.03`, print `config/aruco_sheet.pdf` at **100 %**, **measure
+    the 100 mm bar** (if it is e.g. 98 mm, rerun with `--scale 0.98`), glue to stiff card.
+14. Lay the sheet with the crosshair at (0.20, -0.03) from the base centre, page top pointing away from the robot
+    (a ruler square from the base; 1 mm here = 1 mm everywhere). Optional for an angled camera: checkerboard
+    intrinsics first (`calibrate_camera.py capture` + `intrinsics`, rms < 0.5 px).
+15. `python tools/calibrate_camera.py extrinsics`: all 6 markers seen, error < 2 mm. Open
+    `logs/camera_calibration.png`: the 5 cm grid dots must sit where a ruler says they are; check a bin corner.
+16. Remove the sheet. Put the red cube at a measured spot, run `./run.sh --backend serial --port ... --world camera`,
+    the UI snapshot shows the box + yaw arrow; compare `x, y` of the detection (status/run log) with the ruler
+    (< 1 cm). Then "put the red cube in bin 2": outcome must be **success** (camera-verified), not unverified.
+17. Check lighting: no strong shadows or glare (the colour detector needs saturated colours; warm lamps shift red/
+    orange). Tune `detector.min_score` / HSV ranges in `vision/detect.py COLORS` if needed and note it here.
+18. Run `python tools/calibrate_camera.py check` (sheet back) at the start of every session; > 5 mm = recalibrate.
+
 Observed on hardware: *(fill in: firmware version, spd unit OK?, directions per joint, T:0 behaviour, latency of
 T:105 over serial and over HTTP)*
 
@@ -88,8 +110,9 @@ z > 0.12 as "held".
 1. Buy the hardware (README shopping list: **two** cameras).
 2. Run the GPU pipeline when a box is free. It does not need the hardware.
 3. Hardware day (checklist above).
-4. Camera world: scene + wrist USB cameras, an object detector (or 02's Qwen grounding) and table-plane unprojection
-   with a measured camera pose. Then the VLA can run on the real arm (`--policy vla`, bin 1 only).
+4. Camera world on the real camera (checklist 11-18). The table-camera world is built; a **wrist camera** source and
+   an observe() that gives the VLA scene + wrist images are still missing, so `--policy vla` on the real arm is not
+   possible yet.
 5. Real teleop demos (no leader arm: kinesthetic teaching with torque off + T:105 recording still needs writing, or recorded expert runs), then mixed sim+real training, then
    3x20 trials (`eval/PROTOCOL.md`).
 
@@ -101,6 +124,16 @@ z > 0.12 as "held".
   The executor's 15 Hz stream does not wait for arrival. If the real arm lags, raise `executor.time_scale`.
 - Real arm e-stop: T:0 waits for an in-flight T:102. Over HTTP that is up to the 1 s timeout. The software latch is
   immediate.
+- Camera world: the arm is not masked out of the image. Verification runs after the expert has gone home; if the
+  arm at home hides an object or a bin, raise the camera or move home. A claw that still holds the object (failed
+  release) looks like "gone" = failed (bins visible) or unverified.
+- Colour detector: two touching same-colour objects merge into one blob (wrong size -> low score -> not found, not a
+  wrong grasp). The banana's curved shape gives a yaw from its bounding rectangle, fine for 02's grasp slice.
+- OWLv2 false positives: grey bins scored ~0.45 as "blue cube" on a render. For verification that can fake a success,
+  so use `color` for `--world camera` where possible, set `table_roi`, or raise `owlv2_min_score`.
+- Position at height: with only a homography (no intrinsics), an angled camera sees an object's top shifted by
+  up to h * tan(angle) (2-3 cm for a 6.5 cm can at 45°). Do the checkerboard intrinsics for angled mounts.
+- `SimCamera.model()` assumes USD's default 20.955 mm aperture for 02's scene camera: unverified in Isaac.
 - Web "Home" with the sim backend is deferred to the main loop. E-stop from the web thread latches in software only:
   the sim arm finishes its last <= 1-step target.
 
@@ -115,4 +148,7 @@ z > 0.12 as "held".
 - Isaac Sim must be stepped on the main thread. `SimRobot`/`SimWorld` return cached values to other threads, and the
   watchdog does not poll the sim.
 - Kill the app by pid: `pgrep -f "[r]un_app.py"`. Never use a bare `pkill -f run_app` (it matches your own shell).
+- OpenCV: install `opencv-contrib-python-headless` only. Having `opencv-python` too (e.g. in env_isaacsim) shadows
+  `cv2.aruco`; uninstall the other one. Images are RGB everywhere in `desk_sorter.vision` (convert at the edges).
+- transformers >= 4.47 renamed OWLv2 post-processing to `post_process_grounded_object_detection`; detect.py tries both.
 - `logs/runs/*_mock.jsonl` is git-ignored. Real-arm run logs are not: commit them with the trials.

@@ -6,15 +6,16 @@ finished stage or change of direction, and keep "Current process" up to date. Go
 
 ## Current process
 - **Working (Mac, CPU):** the mock app (`./run.sh`): planner, queue, executor (02 expert to 3 bins, VLA client),
-  safety layer, web UI, run logs, and the eval tooling. 52 CPU tests pass.
-- **Written, never run:** the real-arm driver (serial/HTTP), `tools/probe_roarm.py`, `tools/calibrate.py`, the Isaac
+  safety layer, web UI, run logs, and the eval tooling; the camera world on rendered images
+  (`./run.sh --world camera`). 82 CPU tests pass (+1 optional OWLv2 test, run once: 2.3 s/image on the Mac CPU).
+- **Written, never run:** the real webcam path and `tools/calibrate_camera.py` on a real photo, the real-arm driver (serial/HTTP), `tools/probe_roarm.py`, `tools/calibrate.py`, the Isaac
   backend (`SimRobot`, `SimWorld`, `scripts/sim_e2e.py`), `gpu/run_all.sh` and voice.
 - **Nothing is running.**
 - **Next, in order:**
   1. The user buys the hardware.
   2. `gpu/run_all.sh` on a GPU box.
   3. Hardware-day checklist in HANDOFF.
-  4. Cameras and a perception world.
+  4. Camera calibration + perception on the real camera (HANDOFF checklist 11-18); wrist camera for the VLA.
   5. Real demos and 3x20 real trials.
 
 ## Decisions
@@ -64,6 +65,29 @@ finished stage or change of direction, and keep "Current process" up to date. Go
   counts, the final checkpoint, eval JSONs), not just "the directory exists". It waits on the background collectors
   and trainer. The box will be borrowed in chunks and must survive restarts.
 
+- **2026-12-04 Table camera calibrated with a printed ArUco sheet, in the robot frame.** A homography from >= 8 marker
+  corners needs no intrinsics and is exact on the table plane; checkerboard intrinsics are optional and add the pose
+  (unproject at object height, needed for angled mounts). Marker positions come from where the sheet is laid
+  (crosshair origin + yaw), so one ruler measurement anchors everything. Rejected: hand-clicking table points (slow,
+  imprecise), a ChArUco board (more printing for little gain on a flat table), depth cameras (cost, not needed for
+  flat-lying objects).
+- **2026-12-04 Classical colour detector is the default; OWLv2 and Qwen are optional backends.** 02's catalog is mostly
+  colour-coded objects; HSV + footprint size/fill scoring runs in ~20 ms on a CPU and tells same-colour objects apart.
+  OWLv2 (base, Apache-2.0) runs on the Mac CPU at ~2.3 s/image and handles anything nameable but scored grey bins as
+  a "blue cube" (0.45) on a render, which could fake a verification. Grounding-DINO was not chosen: OWLv2 is in
+  transformers with the same API on CPU and has a permissive licence too; one open-vocabulary model is enough.
+- **2026-12-04 Yaw from the footprint's minimum-area rectangle.** The RoArm claw closes along a fixed axis
+  (02 `grasp_geometry`), so the expert needs the long-axis direction; mod pi (mod pi/2 for cubes, 0 for round).
+- **2026-12-04 Ask, don't guess.** Below `min_score` -> "I can't find the X"; two different places within
+  `ambiguity_margin` -> "which one?". Both stop the pick before the arm moves (not_found + explanation).
+- **2026-12-04 Verify after every pick with the camera.** Re-detect after the arm has gone home: in the asked bin =
+  success, still on the table = retry, vanished = failed (unverified if the bins are out of view), another object
+  moved = wrong_object. Real picks are no longer "unverified" when the camera sees the bins. `locate` always takes a
+  fresh frame; other queries reuse detections until the arm moves.
+- **2026-12-04 Tests on rendered images.** Synthetic renders (sheet warped through an ideal pinhole, coloured
+  footprints at half height) check the geometry and the whole loop exactly (< 1 cm, < 10° yaw, top-down and angled
+  cameras); they say nothing about real lighting, shadows or webcam noise.
+
 ## Timeline
 - **2026-12-04** Project scaffolded (`tools/new_project.sh`); the scaffold's `src/desk_sorter_roarm` and
   `scripts/run_sim.py` were replaced.
@@ -90,9 +114,16 @@ finished stage or change of direction, and keep "Current process" up to date. Go
 
   52 tests now pass. Re-ran the mock app: one pick succeeded, home worked, `run_end` was logged on SIGTERM.
 
+- **2026-12-04** Camera perception (stage 5, CPU part): `vision/` (camera sources, CameraModel, ArUco sheet + board,
+  color/OWLv2/VLM detectors, synthetic renderer), `CameraWorld` + executor verify/explain hooks, `--world camera`,
+  `tools/make_aruco_sheet.py`, `tools/calibrate_camera.py`, `config/camera.yaml`. 82 tests pass (30 new). Ran the mock
+  app with `--world camera`: lemon -> bin 2 camera-verified success, golf ball -> "can't find" (white, not a colour
+  object), annotated snapshot in the UI. One OWLv2 CPU inference: 2.3-2.8 s per 960x960 image.
+
 ## Known limits and open questions
 - Command IDs, units and the T:0 behaviour are unverified on hardware. Firmware versions may differ.
-- There is no perception for the real arm yet, so the VLA cannot run on it.
+- The table-camera perception is untested on a real camera. There is no wrist camera source yet, so the VLA cannot
+  run on the real arm.
 - The mock world's grasp model is geometric (the claw closes within 3.5 cm of the object). It says nothing about real
   grasp physics.
 - The voice path is untested. Browser audio (webm) needs ffmpeg for faster-whisper.

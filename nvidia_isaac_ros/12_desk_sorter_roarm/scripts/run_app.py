@@ -4,7 +4,9 @@
   python scripts/run_app.py --backend serial --port /dev/cu.usbserial-XXXX     real RoArm over USB (UNVERIFIED)
   python scripts/run_app.py --backend http --host 192.168.4.1                  real RoArm over Wi-Fi (UNVERIFIED)
   python scripts/run_app.py --backend sim [--headless]             Isaac Sim (GPU box; main-thread stepping)
-Options: --policy expert|vla  --world mock|fixed|sim  --fast (mock: no real-time pacing)  --voice  --ui-port 8790
+  python scripts/run_app.py --backend serial --port ... --world camera      real arm + calibrated USB camera
+  python scripts/run_app.py --backend mock --world camera --camera synthetic   camera pipeline on a Mac (rendered)
+Options: --policy expert|vla  --world mock|fixed|sim|camera  --camera <index|path|sim|synthetic>  --detector color|owlv2|vlm  --fast (mock: no real-time pacing)  --voice  --ui-port 8790
 Use ./run.sh, which picks the right Python (env.sh only for sim).
 """
 import argparse
@@ -17,8 +19,12 @@ from desk_sorter import paths  # noqa: E402,F401  (only sys.path: puts 02's src 
 
 ap = argparse.ArgumentParser()
 ap.add_argument("--backend", default="mock", choices=["mock", "sim", "serial", "http"])
-ap.add_argument("--world", default=None, choices=["mock", "fixed", "sim"],
-                help="default: mock for mock, sim for sim, fixed (cell.yaml fixed_layout) for real arms")
+ap.add_argument("--world", default=None, choices=["mock", "fixed", "sim", "camera"],
+                help="default: mock for mock, sim for sim, fixed (cell.yaml fixed_layout) for real arms; camera = "
+                     "table camera + detector (config/camera.yaml)")
+ap.add_argument("--camera", default=None, help="camera world source: webcam index, /dev/videoN, image folder/video, "
+                                              "'sim' or 'synthetic' (default: camera.yaml source)")
+ap.add_argument("--detector", default=None, choices=["color", "owlv2", "vlm"], help="default: camera.yaml")
 ap.add_argument("--policy", default="expert", choices=["expert", "vla"])
 ap.add_argument("--port", default=None, help="serial port")
 ap.add_argument("--host", default="192.168.4.1", help="RoArm IP (http backend)")
@@ -67,6 +73,19 @@ if world_kind == "mock":
     world = W.MockWorld.random(catalog, cell, np.random.default_rng(args.seed), n=args.objects, heldout=heldout)
 elif world_kind == "sim":
     world = W.SimWorld(sim, cell)
+elif world_kind == "camera":
+    import yaml  # noqa: E402
+
+    with open(os.path.join(ROOT, "config", "camera.yaml")) as f:
+        cam_cfg = yaml.safe_load(f)
+    src = args.camera or ("sim" if args.backend == "sim" else None)
+    mock_world = None
+    if args.backend == "mock":     # the mock robot moves MockWorld objects; a synthetic camera renders them
+        src = src or "synthetic"
+        mock_world = W.MockWorld.random(catalog, cell, np.random.default_rng(args.seed), n=args.objects,
+                                        heldout=heldout)
+    world = W.make_camera_world(catalog, cell, cam_cfg, source=src, detector=args.detector, sim=sim,
+                                mock_world=mock_world)
 else:
     world = W.FixedWorld(catalog, cell)
 log = RunLog(args.backend)

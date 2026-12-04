@@ -75,6 +75,28 @@ where, and the arm does it, one pick at a time. Each pick is checked, retried on
     encoder.
   - **`SimWorld`** reads 02's ground-truth poses.
   - **`FixedWorld`** holds measured spots for the camera-less real arm.
+  - **`CameraWorld`** (section 3b) finds objects with a table camera and verifies results.
+
+## 3b. Camera perception (`src/desk_sorter/vision/`, `CameraWorld` in `app/world.py`)
+1. **Calibrate once** (camera fixed): `tools/make_aruco_sheet.py` prints 6 ArUco markers (DICT_4X4_50, 50 mm) whose
+   corners are known in the robot frame once the sheet lies at its origin. `tools/calibrate_camera.py extrinsics`
+   detects them and fits a homography table(z=0) -> pixels; with checkerboard intrinsics (`intrinsics`) it also
+   solves the camera pose (solvePnP), so pixels can be unprojected onto a plane at any height. Saved in
+   `config/camera.yaml`.
+2. **Each pick:** `locate(name)` reads a fresh frame -> `Detector.detect` -> for every blob/box a footprint on the
+   plane at half the object's height -> centre (object origin, with the catalog footprint offset) and yaw from the
+   minimum-area rectangle (mod pi, mod pi/2 for cubes, 0 for round) -> `choose()`: best score < `min_score` =
+   "I can't find the X"; two different places within `ambiguity_margin` = "two things could be the X: which one?"
+   (both as not_found with the sentence from `world.explain`). Already in a bin = not_found with that reason.
+3. Detectors: `color` scores each same-colour catalog entry by footprint length, width and fill (square vs round),
+   so a red cube, a foam brick and a strawberry are told apart; `owlv2` queries the catalog aliases; `vlm` asks 02's
+   Qwen server. Alias matching (`resolve_name`) reuses the planner's alias table.
+4. **Verify after the pick:** detections are cached until the arm moves; `where(name)` re-detects: in a bin -> that
+   bin (success if it is the asked one), on the table -> retry, gone -> failed (or **unverified** when
+   `verify.bins_visible: false`). Another object that moved into a bin or vanished -> wrong_object.
+5. The web snapshot is the last frame annotated with bins, boxes, names, scores and yaw arrows.
+6. Sources: USB webcam (OpenCV, MJPG 1080p, fixed focus), replay (folder/video), synthetic (renders MockWorld's
+   state: the Mac demo `./run.sh --world camera` and the tests), Isaac scene camera (`--backend sim --world camera`).
 
 ## 4. App, UI, logs (`app/service.py`, `app/web.py`, `app/runlog.py`)
 - `SorterApp.submit(text)` plans and either queues the picks or returns the clarification.

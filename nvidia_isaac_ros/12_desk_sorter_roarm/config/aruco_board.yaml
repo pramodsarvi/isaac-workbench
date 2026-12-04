@@ -1,0 +1,61 @@
+# ArUco board in the ROBOT BASE FRAME (metres). Written by tools/make_aruco_sheet.py.
+# Place the printed sheet with its crosshair at `origin`, page top along `yaw` (rad from +x).
+dictionary: DICT_4X4_50
+origin: [0.2, -0.03]
+yaw: 0.0
+paper: [0.297, 0.21]
+markers:
+- id: 0
+  center: [0.25, 0.07]
+  yaw: 0.0
+  size: 0.05
+  corners:
+  - [0.275, 0.095]
+  - [0.275, 0.045]
+  - [0.225, 0.045]
+  - [0.225, 0.095]
+- id: 1
+  center: [0.25, -0.03]
+  yaw: 0.0
+  size: 0.05
+  corners:
+  - [0.275, -0.005]
+  - [0.275, -0.055]
+  - [0.225, -0.055]
+  - [0.225, -0.005]
+- id: 2
+  center: [0.25, -0.13]
+  yaw: 0.0
+  size: 0.05
+  corners:
+  - [0.275, -0.105]
+  - [0.275, -0.155]
+  - [0.225, -0.155]
+  - [0.225, -0.105]
+- id: 3
+  center: [0.15, 0.07]
+  yaw: 0.0
+  size: 0.05
+  corners:
+  - [0.175, 0.095]
+  - [0.175, 0.045]
+  - [0.125, 0.045]
+  - [0.125, 0.095]
+- id: 4
+  center: [0.15, -0.03]
+  yaw: 0.0
+  size: 0.05
+  corners:
+  - [0.175, -0.005]
+  - [0.175, -0.055]
+  - [0.125, -0.055]
+  - [0.125, -0.005]
+- id: 5
+  center: [0.15, -0.13]
+  yaw: 0.0
+  size: 0.05
+  corners:
+  - [0.175, -0.105]
+  - [0.175, -0.155]
+  - [0.125, -0.155]
+  - [0.125, -0.105]
