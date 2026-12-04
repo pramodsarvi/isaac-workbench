@@ -72,3 +72,34 @@ Assets load from NVIDIA's asset server rather than `assets/`: the robot and ware
 
 Files: `src/nova_carter/sensors.py`, `scripts/run_sim.py`, `ros/carter_vslam.launch.py`, `tools/preflight_host.sh`,
 `README.md`, `HANDOFF.md`.
+
+## 6. Teaching a language model to drive it ("go to the red box"), written 2026-12-04, not yet run
+Separate from the ROS perception stack above and needing no ROS. A vision-language-action model (SmolVLA, 0.45B parameters, via
+LeRobot) is given a front-camera image and a sentence and outputs the wheel command directly. Same recipe as the SO-101 arm project:
+```
+arena + 3 coloured pillars ─► scripted expert (knows the true map: A* path + steering) ─► demos: camera, speed, command, sentence
+        ─► LeRobot dataset ─► fine-tune SmolVLA ─► policy server ◄─► Isaac Sim evaluation (seeds 1000+, success rate + 95% CI)
+```
+- **Scene** (`sim_env.py`): a 10 x 8 m floor with walls, three crates and three coloured pillars, built by us (not the warehouse, whose
+  layout we cannot check from a laptop), and the Nova Carter with a forward camera. The base is driven through its wheel joints.
+- **Task and scoring** (`task.py`): one pillar is named; success = the robot ends within 1 m of it. Failures: another pillar reached
+  first, touching anything, or 60 s. The same scoring code runs in the Isaac env and the CPU stand-in.
+- **Expert** (`planner.py`, `expert.py`): first it turns on the spot until the named pillar is in the camera's view, then grid A* on the
+  true layout plus a controller that follows the planned line. It plays the part Nav2 plays in the ROS stack but runs in-process, so
+  collection is reproducible and resumable. In about a quarter of layouts the pillar stays hidden behind crates from the start spot.
+- **Demos** (`vla_collect.py`): only successful episodes, each ending with 0.5 s of "stop"; rerunning the command resumes. Training
+  and evaluation layouts come from separate random streams, so they can never coincide.
+- **Model I/O** (`contract.py`): camera image + speed + turn rate + the sentence in; speed and turn rate out, 10 times a second.
+  The model predicts 50 steps ahead; we run the first 10, then look again. No lidar in this version.
+- **Evaluation** (`vla_evaluate.py`, `evalkit.py`): 100 fixed layouts, success rate with a Wilson 95% interval and a breakdown of how
+  failures happened; splits for rephrased instructions and an unseen crate arrangement; the scripted expert is the upper bound.
+- **Checked on a laptop** (27 CPU tests): rules, planner, expert in a simplified simulator, resumable collection, dataset export,
+  the HTTP protocol with a fake policy that reads the image and the sentence.
+
+## Status of the VLA part
+| Step | State |
+|---|---|
+| Contract, task rules, planner, expert, collection loop, export, protocol, evaluation | written, CPU-tested |
+| Isaac Sim environment (arena, camera, wheel drive), `eval.sh` | written, **not run** |
+| LeRobot conversion, `train.sh` arguments, policy server | written; plumbing checked once on a Mac with fake data (2 CPU training steps), **not run on the GPU** |
+| Any trained model or success rate | none |

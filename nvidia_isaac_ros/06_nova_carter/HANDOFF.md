@@ -1,5 +1,48 @@
 # HANDOFF: nova_carter
 
+## UPDATE 2026-12-04: VLA pipeline ("go to the red box"), written on a Mac, **nothing run in Isaac Sim, nothing trained**
+Independent of the Isaac ROS stages below (no ROS needed). Read README "Language-conditioned VLA". CPU tests: 34/34
+(`python -m pytest tests`, numpy + pillow + pytest; 27 are VLA, 7 pre-existing). A real `LeRobotDataset` export of fake-sim demos
+was also run on the Mac with LeRobot 0.7.0 (CPU), see HISTORY, together with 2 CPU training steps using `train.sh`'s policy arguments and
+a `policy_server.py` load + `/act` call. Not run in Isaac Sim: `sim_env.py`, `vla_collect/evaluate/run.py`, `tools/check_vla_env.py`, `eval.sh`;
+nothing on the GPU box. The README results table is all "not run".
+
+### Next steps (GPU box), in order
+1. `../07_so101_vla/tools/setup_vla_venv.sh` if `../../.venv-vla` is missing. `./run.sh tools/check_vla_env.py --headless`.
+   Expected first failures, in the order they would appear:
+   - "wheel joints ... not in the robot's DOFs [...]": copy the real names into `sim_env.WHEEL_JOINTS` (the list is in the message);
+     then check `WHEEL_RADIUS`/`WHEEL_BASE` by driving 0.3 m/s for 10 s and comparing the pose change;
+   - **the asset's own /cmd_vel drive graph may fight us**: `Nova_Carter_ROS.usd` carries a ROS 2 differential-drive graph (that is how
+     `run_sim.py` drives it) that can overwrite wheel targets every tick. If the robot does not move or twitches, disable that graph's
+     drive/articulation-controller node or switch to a non-ROS Carter asset;
+   - the asset's wheel drives may be position drives, not velocity: if the robot does not move, set damping high / stiffness 0 on the
+     wheel DOFs (`Articulation.set_dof_gains`) as `07_so101_vla/sim_env.py` does for its arm;
+   - "robot did not reach its start pose": `set_world_poses` on the articulation root may need different arg types or the robot may
+     spawn on the warehouse-sized floor of the asset (we build our own floor);
+   - view `logs/check_vla_start.png`: camera facing forward with pillars visible? `task.CAM_POS` is in the chassis_link frame (x forward assumed).
+2. `./run.sh scripts/vla_evaluate.py --headless --policy expert --name expert --episodes 50`; need > 90%. `outcomes` in
+   `logs/eval_expert.json` tell why: `collision` -> raise `task.INFLATE`/`ROBOT_R`; `timeout` -> the Carter is slower than 0.6 m/s or turns slowly.
+3. Collect worlds 0 and 1 (resumable: rerun the same command after a stop), `tools/to_lerobot.py`, `./train.sh start`, `eval.sh`
+   (README commands; add a `--policy random` floor run). Record every number in the README table.
+   About 27% of layouts hide the pillar from the start spot at every heading (README): expect failures there.
+4. Later: lidar in the state, the warehouse instead of the arena, Nav2 as the expert.
+
+### Training fallback
+`train.sh` uses `--policy.type=smolvla --policy.pretrained_path=lerobot/smolvla_base` so features come from our dataset (state 2, action 2);
+LeRobot 0.7.0 accepted exactly these arguments in a 2-step CPU check on the Mac. If `lerobot-train` rejects them on the GPU box, read the error first; untried alternative: `--policy.path=lerobot/smolvla_base` with explicit feature overrides.
+
+### Gotchas (VLA)
+- The arena is created from scratch (`sim_env.NavSim`), not loaded from the warehouse sample; the robot asset is the ROS sample
+  (`Nova_Carter_ROS.usd`) with sensor graphs left disabled. The ros2 bridge extension is enabled in a try/except.
+- `--world` = arena seed (crate positions): one world per Isaac process.
+- Training layouts use RNG `[0, run_seed, attempt]`, evaluation `[1, seed]`; run seeds < 1000, eval seeds >= 1000.
+- Keep `data/raw/<run>/progress.json` with its episodes: it holds the attempt counter that makes collection resumable.
+- State is measured (v, w) from pose differences; there is no lidar/odometry topic in this path.
+- Episodes are 40-600 frames (10 Hz, up to 60 s). `data/` and `outputs/` are git-ignored.
+
+---
+(Earlier handoff for the Isaac ROS stages, 2026-12-03:)
+
 State on 2026-12-03. Read `HISTORY.md` and `README.md` too. Update this before you stop.
 
 ## Where it stands

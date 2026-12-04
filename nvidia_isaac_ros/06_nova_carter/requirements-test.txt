@@ -1,0 +1,4 @@
+# CPU tests of the VLA pipeline (no Isaac Sim, no torch, no lerobot):  python -m venv v && v/bin/pip install -r requirements-test.txt && v/bin/python -m pytest tests
+numpy
+pillow
+pytest
