@@ -61,3 +61,10 @@ The knee sits ~6.5° off the linkage table and the robot leans ~7°, both unexpl
 estimates: weigh a real robot and measure the servos before trusting the policy on hardware.
 
 Files: `src/navbot_en01/{kinematics,lab_env_v3,tables}.py`, `scripts/`, `README.md`, `HANDOFF.md`, `HISTORY.md`.
+
+## Language control with a VLA (added 2026-12-04, unrun in Isaac)
+A typed instruction ("walk forward", "turn left", "go to the red ball") plus the front camera and a 12-number state go to SmolVLA,
+which outputs a body velocity command every 0.1 s. The walking policy trained above follows that command exactly as it did in
+training; the VLA never touches joints. Demonstrations come from a scripted command generator that knows the true ball positions;
+evaluation scores 100 fresh scenes (success rate with 95% interval) against a scripted upper bound and a stand-still floor.
+Details and status: `VLA.md`. Only the plumbing is tested (on a CPU mock); no model has been trained or evaluated.

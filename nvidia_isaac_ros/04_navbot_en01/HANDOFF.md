@@ -65,3 +65,8 @@ uv run --extra isaacsim python <project>/scripts/play_v3.py --export          # 
 
 ## Update 2026-12-02 (night): terrain policy
 Current policy = `policies/policy.pt` = `terrain2_a.pt` (Isaac Lab v3/PhysX, terrain curriculum, 2500 iters). Retrain: `train_v3.py --envs 4096 --iters 2500 --lr 1e-4 --seed 0 --run <name>` from `~/IsaacLab` via `uv run --extra isaacsim python`. Evaluate: `play_v3.py --policy policies/<name>.pt [--flat] [--export]`. Next: port DR/pushes/noise from `lab_env.py`, harder terrain, then MicroDuck.
+
+## UPDATE 2026-12-04: language-commanded VLA (read VLA.md)
+Written, **never run in Isaac**: instruction -> SmolVLA -> (vx, vy, yaw) -> existing RL walking policy. Uses the v3 env (`NavbotV3Env`, `policies/balance_v3.pt`); non-holonomic, command is [vx, yaw, leg_length].
+CPU-tested only on a mock (`python scripts/vla_evaluate.py --backend kin --policy scripted`; `python -m pytest tests/test_vla.py` and `../common/vla_cmd/tests`).
+Next on the GPU box: (1) make sure the RL policy exists; (2) `python scripts/vla_evaluate.py --headless --policy scripted --episodes 20` to shake out `vla_cmd/lab_env.py` (camera/ball/reset API fixes expected); (3) collect, convert, `./train_vla.sh start`, serve, evaluate (`--policy scripted`/`zero`/`server`, and `--split heldout`). Gotcha: run pytest per project dir (two `test_vla.py` files share a basename).

@@ -46,3 +46,7 @@ only the wheels and a body box collide. +X is taken as forward (knees forward): 
 - [ ] 2. USD import with closed loop opens and the sweep (`./run.sh`) matches `kinematics.py` (GPU)
 - [ ] 3. Robot stands/balances with a simple PD, then PPO training converges (GPU)
 - [ ] 4. Policy in plain Isaac Sim + ROS 2 `/cmd_vel`
+
+## Language-commanded VLA (unrun in Isaac)
+SmolVLA reads camera + state + a typed instruction and outputs a velocity command for the existing walking policy. See [VLA.md](VLA.md);
+code in `../common/vla_cmd` and `scripts/vla_*.py`. CPU-tested on a mock only. Try the mock: `python scripts/vla_evaluate.py --backend kin --policy scripted --episodes 20`.
