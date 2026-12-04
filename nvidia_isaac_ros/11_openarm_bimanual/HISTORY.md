@@ -7,10 +7,19 @@ Workbench-wide decisions: [../../HISTORY.md](../../HISTORY.md).
 ## Current process
 Stage 1 code is written on the Mac. CPU tests pass 20/20 (`python -m pytest tests`, Homebrew python3.14 with numpy
 and pytest; the system python3 has no numpy). Measured on CPU: IK round-trip 80/80, and the expert plans 30/30 random
-tasks of each kind (seed 100; 10/10 on the test seeds), with gripper meshes clear of the table and tote. Nothing has run in Isaac Sim. Next: HANDOFF steps 1-4 on the GPU box (import, FK check against
-PhysX, cameras, watch the expert), then write sim_env + collect_demos + to_lerobot (stage 4).
+tasks of each kind (seed 100; 10/10 on the test seeds), with gripper meshes clear of the table and tote. Nothing has run in Isaac Sim. The full VLA pipeline is now written (2026-12-04) and CPU-tested 40/40 (20 old + 20 new), all
+of it unrun on Isaac/GPU. Next: HANDOFF steps 1-4 on the GPU box (import, FK check against PhysX, cameras, watch the
+expert), then run the VLA pipeline (HANDOFF 'VLA pipeline').
 
 ## Decisions
+- **2026-12-04 VLA pipeline: copy 07's pattern, but keep the logic outside the Isaac files.** Reasons: (a) the loops
+  (collect, evaluate, export, server handler) are testable on the Mac against a fake sim and fake policy, while
+  `sim_env.py` is the only new Isaac-dependent module; (b) 16-D state/action stay in radians + gripper 0..1 (no LeRobot motor
+  units exist for OpenArm), so there is no unit conversion at the policy boundary; (c) the three cameras map to SmolVLA's
+  camera1..3 directly (head, wrist_left, wrist_right), so no `empty_cameras`; (d) collection is resumable by seed (episode
+  files `ep_<task>_<seed>.npz` plus `failed_<task>.txt`, atomic writes), so a killed run continues without redoing seeds;
+  (e) the server port is 8771 (07 uses 8770) and `.venv-vla` is shared with 07. One task kind per collection/eval call;
+  handover and lift demos go into the same dataset. Evaluation seeds start at 1000 and `collect`/`to_lerobot` refuse seeds >= 1000.
 - **2026-12-03 Robot: Enactic OpenArm 2.0 bimanual, default_bimanual preset.** It is an open-source (Apache-2.0)
   7-DOF two-arm robot with grippers and a head camera in one URDF. The prebuilt
   `assets/robot/openarm_v2.0/urdf/example/v2.urdf` is that preset: its header says it was generated from
@@ -53,6 +62,13 @@ PhysX, cameras, watch the expert), then write sim_env + collect_demos + to_lerob
   opposite signs.
 
 ## Timeline
+- **2026-12-04** Full SmolVLA pipeline written, **not run** (no Isaac, GPU or LeRobot on the Mac). `sim_env.OpenArmSim`
+  (rebuilds the stage per episode; 3 camera annotators), `rollout.py` (resumable collection by seed, evaluation loop with the
+  scripted-expert baseline), `vla_io.py` (episode npz with JPEG frames, LeRobot frame conversion, Wilson CI, HTTP handler
+  and `PolicyClient`), `policy_server.py` (SmolVLA, 16-D, port 8771), `scripts/collect_demos.py`, `scripts/evaluate.py`,
+  `tools/to_lerobot.py`, `train.sh`, `eval.sh`, and `run.sh --policy expert|vla`. CPU tests 40/40 (20 new in
+  tests/test_vla.py: contract, episode and LeRobot-frame round trip, resumable collection, HTTP server/client with a fake
+  policy, Wilson, evaluation with a fake sim). The CPU modules are checked not to import isaacsim/omni/pxr/lerobot/torch.
 - **2026-12-03** Project scaffolded. Assets fetched (52 files, 11 MB); a remote sparse clone reproduces them byte for
   byte.
 - **2026-12-03** kinematics, contract, tasks, expert written. Probes: top-down reach is rare; pitched pinch at 30 deg

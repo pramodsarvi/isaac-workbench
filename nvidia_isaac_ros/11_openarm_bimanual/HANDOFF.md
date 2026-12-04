@@ -6,10 +6,11 @@ State on 2026-12-03. Read `HISTORY.md` (decisions, timeline) and `README.md` too
 | Stage | Status | Evidence |
 |---|---|---|
 | Assets | done: URDF + meshes (11 MB) bundled, to be committed (nothing committed yet), pinned 8e9e367 | `assets/robots/openarm/SOURCE.md` |
-| Kinematics, contract, tasks, expert | done, CPU-tested | `python -m pytest tests` 20/20 (~2 min); IK 80/80; plan rates in HISTORY |
+| Kinematics, contract, tasks, expert | done, CPU-tested | `python -m pytest tests` 40/40 (~3 min; 20 of them the VLA pipeline); IK 80/80; plan rates in HISTORY |
 | 1. USD import | written, **not run** | `tools/import_urdf.py` |
 | Scene + run_sim | written, **not run** | `src/openarm_bimanual/scene.py`, `scripts/run_sim.py` |
-| 2-5 | not started (no sim_env / collect_demos / to_lerobot yet) | README stages |
+| 2-3 | scripted tasks in Isaac: not started | README stages |
+| 4-5 VLA pipeline | written 2026-12-04, **all unrun** (sim_env, collect_demos, to_lerobot, train.sh, policy_server, evaluate, eval.sh) | CPU tests 40/40 with fake sim and fake policy only |
 
 ## Run it
 ```bash
@@ -36,9 +37,26 @@ python -m pytest tests                           # on the Mac: /opt/homebrew/bin
 4. `./run.sh --task handover` and `--task lift`. If grasps miss, tune in this order: drive gains/effort (sag and
    squeeze), `expert.G_OPEN` (approach opening), the tab grip height (`Lift.grip_point`, 3 cm above the rim),
    friction in `scene._grip_material`.
-5. Then stage 4: sim_env (build once, reset object poses), collect_demos (seeds < 1000, successes only),
-   to_lerobot (16-D), more instruction phrasings. Copy 07's files and adapt them to the 16-D contract.
-6. Push after each stage: `../../tools/push_stage.sh . "11_openarm_bimanual: ..."`.
+5. Expert in the loop: `./run.sh --policy expert --task handover --headless --episodes 20` (uses `sim_env.OpenArmSim`,
+   unrun: rebuild-per-episode is slow, and its Isaac API names are unverified). Handover success there uses "a hand counts
+   as holding if its opening < 0.3" (`sim_env.OPEN_HOLD`), an approximation.
+6. VLA pipeline (see 'VLA pipeline' below), then push after each stage: `../../tools/push_stage.sh . "11_openarm_bimanual: ..."`.
+
+## VLA pipeline (written, unrun; run on the GPU box once steps 1-5 above work)
+```bash
+../07_so101_vla/tools/setup_vla_venv.sh                       # shared ../../.venv-vla (LeRobot 0.7.0)
+./run.sh scripts/collect_demos.py --task handover --episodes 150 --seed 0 --out data/raw/run0   # resumable; same for --task lift
+LD_LIBRARY_PATH=$CONDA_PREFIX/lib ../../.venv-vla/bin/python tools/to_lerobot.py --raw data/raw --out data/lerobot/openarm_bimanual
+./train.sh start          # status | stop | resume; STEPS=8000 default
+./run.sh --policy expert --task handover --headless          # baseline -> logs/eval_expert_handover_seen.json
+CKPT=outputs/smolvla_openarm/checkpoints/last/pretrained_model TASK=handover ./eval.sh [--split unseen_colors]
+```
+Unverified, check in this order: (1) `OpenArmSim` Isaac API names and render-product/annotator use; (2) that cameras render
+non-black frames after `reset` (the settle loop warms the renderer); (3) whether `lerobot-train --policy.path=lerobot/smolvla_base`
+accepts a 16-D state/action dataset or needs the config's input/output feature shapes overridden (SmolVLA pads to its max dims,
+but this was not tried; 02 and 07 trained with 4-6 D); (4) GPU batch size (`train.sh` estimate is 02's single-/two-camera number);
+(5) `predict_action` import path and `robot_type`; (6) one instruction phrasing per task, so there is no unseen-phrasing split yet;
+(7) the SmolVLA action chunk (50) at 30 Hz versus the 4-6 s grasp phases: tune `--n-action-steps` on the server.
 
 ## Gotchas (do not re-learn)
 - Top-down pinches are almost never reachable (joint6 is +-45 deg). Use `expert.pinch_pose` with a ~30 deg pitch.

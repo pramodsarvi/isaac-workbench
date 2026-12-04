@@ -14,7 +14,7 @@ kinematics.py (FK/IK from the URDF, both arms)        tools/import_urdf.py ─�
 tasks.py (sample baton / tote) ─► expert.py (16-D joint targets + phase labels, 30 Hz)
                                           │
 scene.py: table, robot, object, head + 2 wrist cameras ◄┘  scripts/run_sim.py plays it in Isaac Sim
-        │ (stage 4) successful episodes, seeds < 1000
+        │ (collect_demos) successful episodes, seeds < 1000
         ▼
 LeRobot dataset (16-D state/action, 3 cameras) ─► SmolVLA / pi0.5 fine-tune ─► eval on seeds 1000-1099 (+ unseen splits)
 ```
@@ -54,6 +54,19 @@ the right. 30 frames a second, three 256x256 cameras (head, left wrist, right wr
   within 2 mm of the object. The fingers and hand housing (real collision meshes) stay above the table and
   touch the tote only where they pinch it.
 
-## 5. Status
-Stage 1 code and CPU tests are done. The Isaac Sim parts (import, scene, run_sim) are written but not run. Demos,
-dataset and fine-tuning come next (README stages 2-5).
+## 5. From demos to a trained policy (`sim_env.py`, `rollout.py`, `vla_io.py`, scripts, `train.sh`)
+- **Demos:** `collect_demos.py` picks a seed (< 1000), samples the task from it, runs the expert in Isaac Sim, and keeps the
+  episode only if the task succeeded. Each kept episode is one file of JPEG frames from the three cameras plus the 16-D state,
+  the 16-D target the expert commanded, and the instruction. Failed seeds are listed so a re-run skips them and continues.
+- **Dataset:** `tools/to_lerobot.py` turns those files into a LeRobot dataset (cameras become camera1..3, as SmolVLA expects).
+- **Training:** `train.sh` fine-tunes SmolVLA on it in the background; it can be stopped and resumed.
+- **Serving:** `policy_server.py` loads the checkpoint and answers HTTP requests (three images, 16-D state, instruction) with
+  a 16-D action. Isaac Sim runs in another process and asks it every control step.
+- **Evaluation:** `evaluate.py` runs seeds 1000-1099 (never used in training), for the scripted expert and for the policy, on
+  seen and unseen colours, and reports the success rate with a 95% Wilson interval.
+- The loops and file formats are checked on the Mac with a fake simulator and a fake policy (tests/test_vla.py); the Isaac,
+  LeRobot and GPU parts have not run.
+
+## 6. Status
+Stage 1 code and CPU tests are done. The Isaac Sim parts (import, scene, run_sim, sim_env) and the whole VLA pipeline are
+written but not run. Next on the GPU box: README stages 1-3, then 4-5.

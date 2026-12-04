@@ -55,3 +55,21 @@ def pack(q_left, g_left, q_right, g_right):
 
 def rest(g=1.0):
     return pack(K.rest("left"), g, K.rest("right"), g)
+
+
+# ---- policy I/O (pure numpy; used by the dataset export, the policy server and evaluate.py) ----
+CAMERA_KEYS = tuple(CAMERAS)                                             # request/sim keys, SmolVLA camera1..3 order
+DATASET_CAMERAS = tuple(SMOLVLA_RENAME[CAMERAS[k]] for k in CAMERA_KEYS)  # observation.images.camera1..3
+
+
+def clip_action(a):
+    """Clamp a 16-D target to the URDF arm limits and the 0..1 gripper range."""
+    lo, hi = limits()
+    return np.clip(np.asarray(a, np.float64), lo, hi)
+
+
+def check_vec(a, name="vector"):
+    a = np.asarray(a, np.float64)
+    if a.shape != (DIM,) or not np.all(np.isfinite(a)):
+        raise ValueError(f"{name} must be {DIM} finite numbers, got shape {a.shape}")
+    return a

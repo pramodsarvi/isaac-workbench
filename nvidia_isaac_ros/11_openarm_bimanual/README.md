@@ -57,6 +57,11 @@ tools/fetch_assets.sh                       # only to change the pinned commit (
 python tools/import_urdf.py                 # 1. URDF -> USD (assets/robots/openarm/usd/)
 ./run.sh --task handover --episodes 3       #    GUI: watch the scripted expert
 ./run.sh --task lift --episodes 3 --headless
+./run.sh scripts/collect_demos.py --task handover --episodes 150 --out data/raw/run0   # 4. demos (resumable; also --task lift)
+LD_LIBRARY_PATH=$CONDA_PREFIX/lib ../../.venv-vla/bin/python tools/to_lerobot.py --out data/lerobot/openarm_bimanual
+./train.sh start                            # 5. SmolVLA fine-tune (.venv-vla from ../07_so101_vla/tools/setup_vla_venv.sh)
+./run.sh --policy expert --task handover --headless      # scripted baseline, seeds 1000-1099
+CKPT=outputs/smolvla_openarm/checkpoints/last/pretrained_model TASK=handover ./eval.sh   # VLA via the policy server
 python -m pytest tests                      # CPU tests (also run on the Mac with numpy + pytest)
 ```
 
@@ -64,17 +69,19 @@ python -m pytest tests                      # CPU tests (also run on the Mac wit
 ```
 assets/robots/openarm/   URDF + meshes (Apache-2.0, SOURCE.md); usd/ after import
 src/openarm_bimanual/    kinematics (URDF FK, DLS IK), contract, tasks, expert, scene
-scripts/run_sim.py       watch the expert in Isaac Sim
-tools/                   fetch_assets.sh, import_urdf.py
-tests/                   CPU tests (kinematics, expert)
+                         + sim_env (Isaac env), vla_io + rollout (CPU-testable VLA plumbing), policy_server (SmolVLA, HTTP)
+scripts/                 run_sim.py (watch the expert), collect_demos.py, evaluate.py
+tools/                   fetch_assets.sh, import_urdf.py, to_lerobot.py
+train.sh, eval.sh        SmolVLA fine-tune (resumable) and server + evaluate
+tests/                   CPU tests (kinematics, expert, VLA pipeline with a fake sim and fake policy)
 ```
 
 ## Stages
 - [ ] 1. Import + FK/IK: URDF bundled; numpy FK/IK and expert CPU-tested; **USD import and an FK check against PhysX not run**
 - [ ] 2. Scripted handover works in Isaac Sim (expert success > 90% on seeds 1000-1099)
 - [ ] 3. Scripted bimanual lift works in Isaac Sim (expert success > 90%)
-- [ ] 4. Demos (successful episodes only, seeds < 1000) + LeRobot dataset (16-D state/action, 3 cameras)
-- [ ] 5. SmolVLA / pi0.5 fine-tune + eval on the seen and unseen splits
+- [ ] 4. Demos (successful episodes only, seeds < 1000) + LeRobot dataset (16-D state/action, 3 cameras): **code + CPU tests written; unrun** (sim_env, collect_demos, to_lerobot)
+- [ ] 5. SmolVLA fine-tune + eval on the seen and unseen splits: **train.sh, policy_server, evaluate written; unrun**. pi0.5 not wired up here (07 has it)
 
 ## Results
 | Policy | Task | Split | Success (95% CI) |
