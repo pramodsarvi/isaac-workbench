@@ -1,3 +1,10 @@
 assets/usd/
 logs/*.json
 logs/*.csv
+reports/*.json
+reports/*.md
+logs/*.jsonl
+logs/*.png
+logs/*.log
+logs/isaac_textures/
+logs/isaac_frames/

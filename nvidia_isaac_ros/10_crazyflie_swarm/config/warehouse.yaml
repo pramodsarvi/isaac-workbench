@@ -1,0 +1,90 @@
+# Indoor drone inventory scan: warehouse map. World frame, metres, z up, yaw in degrees (0 = +x).
+# Measure the real room with a tape and edit; every number here feeds the route planner, the safety layer, the
+# synthetic renderer (mock) and the Isaac shelf scene (gpu/), so they all describe the same room.
+#
+#   y
+#   7 +-----------------------------------------------+
+#     |  [no-fly: office door]      ==== shelf C ==== |   C: one face (back, facing -y)
+#   5 |                              ---- aisle ----  |
+#     |                             ==== shelf B ==== |   B: two faces (front +y, back -y)
+#   3 |                              ---- aisle ----  |
+#     |  pad o o o                  ==== shelf A ==== |   A: one face (front, facing +y), back against the wall
+#   0 +-----------------------------------------------+--> x
+#     0                                              10
+name: demo warehouse
+
+# Geofence: the drone centre must stay inside this polygon shrunk by `geofence_margin`, between min/max altitude.
+bounds: [[0.0, 0.0], [10.0, 0.0], [10.0, 7.0], [0.0, 7.0]]
+geofence_margin: 0.40          # m from walls (a Crazyflie in a wall-hugging draft drifts; keep it off the walls)
+min_alt: 0.30                  # m; below this ground effect + Flow deck limits; labels lower than this are unscannable
+max_alt: 2.20                  # m; ceiling 2.8 m minus margin (also the Lighthouse coverage cone - CHECK on site)
+drone_radius: 0.10             # m: Crazyflie 2.1 is 92 mm motor-to-motor + props ~ 0.13 m; radius incl. margin
+clearance: 0.20                # m extra around shelves / no-fly zones for planning
+min_sep: 0.50                  # m: target separation between drones (downwash: never fly one above another)
+
+# Takeoff / landing pad: one spot per drone (same spots are the battery-swap points).
+pad:
+  spots: [[1.0, 1.0], [1.0, 1.7], [1.0, 2.4], [1.7, 1.0]]
+
+# Shelves: center [x, y], yaw (deg) of the local x axis (= along the shelf), length / depth / height (m).
+# Bays are equal slices along the length (bay 1 at local -x end). `levels` = beam heights (m); each level's labels
+# sit `label_dz` above its beam. `faces`: which long sides carry labels and must be scanned (front = local +y).
+shelves:
+  A: {center: [5.5, 1.0], yaw: 0, length: 3.6, depth: 0.6, height: 2.0, bays: 3, levels: [0.20, 0.80, 1.40], faces: [front]}
+  B: {center: [5.5, 3.6], yaw: 0, length: 3.6, depth: 0.6, height: 2.0, bays: 3, levels: [0.20, 0.80, 1.40], faces: [front, back]}
+  C: {center: [5.5, 6.2], yaw: 0, length: 3.6, depth: 0.6, height: 2.0, bays: 3, levels: [0.20, 0.80, 1.40], faces: [back]}
+
+labels:
+  label_dz: 0.15               # label centre above its beam (m)
+  qr_size: 0.12                # printed QR side incl. quiet zone (m); see README "code size vs standoff"
+  dedupe_tol: 0.10             # m: same payload within this distance (projected) = same physical code
+  location_labels: true        # one "LOC:<bay id>" code at the left of every bay (verifies the bay mapping)
+
+# No-fly zones: axis-aligned boxes, center [x, y], size [sx, sy] (full height). People, doors, chargers, racks
+# with loose stock on top ...
+no_fly:
+  office door: {center: [1.0, 6.3], size: [1.6, 1.4]}
+  charging bench: {center: [9.4, 3.6], size: [1.0, 1.6]}
+
+# Camera used for planning (standoff, photo spacing). sim = Isaac/mock camera; aideck = AI-deck 1.1 HM01B0
+# (grayscale QVGA 324x244; FOV value is approximate, CHECK your unit's lens).
+camera: sim
+cameras:
+  sim: {width: 640, height: 480, hfov_deg: 60, gray: false}
+  aideck: {width: 324, height: 244, hfov_deg: 87, gray: true}
+
+scan:
+  standoff: 0.55               # m from the shelf face to the camera
+  min_px_per_module: 4.0       # measured: cv2 5.1 QRCodeDetectorAruco decodes from ~3 px/module (blurred); +margin
+  views_per_code: 2            # every whole code must be inside >= 2 photos (one blurred frame is not a miss)
+  edge_margin: 0.04            # m kept free at the photo edge around a code
+  v_transit: 0.5               # m/s between faces
+  v_scan: 0.3                  # m/s between photo stations
+  v_z: 0.3                     # m/s climb / descent
+  yaw_rate: 1.0                # rad/s
+  settle_s: 1.0                # s hover before each photo (motion blur, pose settles)
+  takeoff_z: 0.6               # m
+
+# Battery: flight-time budget per pack at the decks' weight. Crazyflie 2.1+ with Lighthouse + AI deck: ~4-5 min
+# (Bitcraze quotes ~7 min bare; deck mass cuts it). Measure on the first day (HANDOFF) and edit.
+battery:
+  flight_time_s: 270
+  reserve_frac: 0.25           # never plan into the last 25 %
+  swap_s: 60                   # battery swap / charge-board turnaround on the pad
+  low_frac: 0.20               # runtime: return to pad below this (after the time-to-pad is accounted for)
+
+# Inventory. Bay id = <shelf>.<face>.<bay>.<level> (bay 1 = local -x end, level 1 = lowest).
+# expected: SKU -> count. actual: what is really there (mock world + sim textures), QR payloads "SKU:<name>#<serial>"
+# exactly like 08_lekiwi_mobile_pick (so reports are comparable). Payloads without a serial are counted per position
+# (two identical stickers on two boxes count as two; the same sticker seen in five photos counts once).
+stock:
+  A.front.1.1: {expected: {"AA batteries": 3}, actual: ["AA batteries#1", "AA batteries#2", "AA batteries#3"]}
+  A.front.1.2: {expected: {"M3 screws": 2}, actual: ["M3 screws#1", "M3 screws#2"]}
+  A.front.2.2: {expected: {"pipette tips": 2}, actual: ["pipette tips#1"]}
+  A.front.3.3: {expected: {"zip ties": 1}, actual: ["zip ties#1"]}
+  B.back.1.1: {expected: {"nitrile gloves": 2}, actual: ["nitrile gloves#1", "nitrile gloves#2"]}
+  B.back.2.2: {expected: {"masking tape": 1}, actual: ["masking tape#1", "cable ties#1"]}
+  B.front.2.1: {expected: {"pallet wrap": 2}, actual: ["pallet wrap", "pallet wrap"]}
+  B.front.3.3: {expected: {"AAA batteries": 2}, actual: ["AAA batteries#1", "AAA batteries#2"]}
+  C.back.1.2: {expected: {"safety glasses": 1}, actual: []}
+  C.back.3.1: {expected: {"label rolls": 2}, actual: ["label rolls#1", "label rolls#2"]}

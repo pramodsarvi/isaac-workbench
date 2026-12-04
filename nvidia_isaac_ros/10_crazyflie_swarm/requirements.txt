@@ -1,5 +1,7 @@
 # Isaac Sim 6.1.0 (pip) in conda env env_isaacsim (Python 3.12), plus:
 numpy
-numpy
-scipy   # Hungarian slot assignment (greedy fallback without it)
-pytest  # CPU tests: python3 -m pytest tests
+scipy                     # Hungarian slot assignment (greedy fallback without it)
+pyyaml                    # Phase D: config/warehouse.yaml
+opencv-python-headless    # Phase D: QR encode (synthetic labels) + QRCodeDetectorAruco decode (cv2 >= 4.8; tested 5.1)
+pytest                    # CPU tests: python3 -m pytest tests
+# real drones only (Phase D CflibSwarm, imported lazily): cflib (API assumed: 0.1.27, see backends.py)
