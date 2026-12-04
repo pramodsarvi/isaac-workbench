@@ -33,3 +33,8 @@ Do NOT use `setup_gpu.sh` on this machine: it builds its own venv and re-install
 - The Isaac Sim 6.1 URDF importer leaves the USD `Physics` variant unselected (no articulation root) and never overwrites its output (`robot_1/`...). `import_urdf.py` now selects `physx` and clears `assets/usd/open_duck_mini/robot*` first. The USD path is `assets/usd/open_duck_mini/robot/robot.usda` (scripts, `lab_env.py`, README updated).
 - Map joints by name (`T.JOINTS`), never by position.
 - Do not `pkill -f` with broad patterns; kill by pid.
+
+## UPDATE 2026-12-04: language-commanded VLA (read VLA.md)
+Written, **never run in Isaac**: instruction -> SmolVLA -> (vx, vy, yaw) -> existing RL walking policy. RL walking policy not trained yet, so even the data collection stage is blocked.
+CPU-tested only on a mock (`python scripts/vla_evaluate.py --backend kin --policy scripted`; `python -m pytest tests/test_vla.py` and `../common/vla_cmd/tests`).
+Next on the GPU box: (1) make sure the RL policy exists; (2) `python scripts/vla_evaluate.py --headless --policy scripted --episodes 20` to shake out `vla_cmd/lab_env.py` (camera/ball/reset API fixes expected); (3) collect, convert, `./train_vla.sh start`, serve, evaluate (`--policy scripted`/`zero`/`server`, and `--split heldout`). Gotcha: run pytest per project dir (two `test_vla.py` files share a basename).

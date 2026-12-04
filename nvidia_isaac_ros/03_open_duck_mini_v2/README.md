@@ -45,3 +45,7 @@ velocity/gravity conventions and joint order first.
 2. The Isaac Lab env/train/play code is untested against a real Isaac Lab install (API names may need small fixes). The upstream repo ships a reference walking policy
    (`BEST_WALK_ONNX.onnx`) trained in MuJoCo for comparison.
 3. Add `/joint_command` + robot_state_publisher on the ROS 2 side.
+
+## Language-commanded VLA (unrun in Isaac)
+SmolVLA reads camera + state + a typed instruction and outputs a velocity command for the existing walking policy. See [VLA.md](VLA.md);
+code in `../common/vla_cmd` and `scripts/vla_*.py`. CPU-tested on a mock only. Try the mock: `python scripts/vla_evaluate.py --backend kin --policy scripted --episodes 20`.
