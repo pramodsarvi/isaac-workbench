@@ -28,6 +28,8 @@ src/crazyflie_swarm/scan/ Phase D inventory scan (map, planner, perception, repo
 config/warehouse.yaml     Phase D warehouse map + stock;  scripts/scan_app.py  Phase D CLI / web app
 gpu/                      Phase D Isaac run-book + resumable run_all.sh + scan_isaac.py (unrun)
 reports/                  scan reports (generated, git-ignored)
+src/crazyflie_swarm/vla/  language-commanded layer (contract, governor, env, expert, protocol, runner, server): docs/VLA.md
+scripts/*_vla.py, tools/to_lerobot.py, train_vla.sh   VLA collect / evaluate / run / dataset / fine-tune
 tests/                    pytest, CPU only
 ```
 
@@ -39,6 +41,20 @@ tests/                    pytest, CPU only
 - [ ] 5. ROS 2 topics / Crazyswarm2-compatible interface (`/cfN/cmd_position`, `/cfN/pose`, takeoff/land services)
 - [ ] D. Indoor drone inventory scan app - planner, perception, report, mock backend, web UI CPU-tested (mock
   missions with 1-3 drones produce correct reports); Isaac scene/camera (`gpu/`) and real Crazyflies (cflib) not run
+
+## Language-commanded flight (VLA)
+*"fly to the red marker"* -> fine-tuned SmolVLA -> world-frame velocity setpoint + yaw rate -> **safety governor (always on:
+geofence, no-fly zones, altitude band, speed limits, low battery -> land)** -> the existing `CascadedPID` (`vel_sp`). Written and
+CPU-tested only (numpy stand-in and the real numpy controller); **no Isaac run, no real drone, no training, no SmolVLA load.**
+Design, safety rules, run-book, limits: [docs/VLA.md](docs/VLA.md). No cflib code exists for this path.
+```bash
+python3 -m pytest tests/test_vla_safety.py tests/test_vla_pipeline.py                      # CPU
+python scripts/evaluate_vla.py --policy expert --body controller --episodes 20            # mock + real CascadedPID; Wilson CI, governor stats
+python scripts/collect_vla_demos.py --episodes 300 --out data/raw/run0                    # resumable; --backend isaac --headless on the GPU box
+python tools/to_lerobot.py --raw data/raw --out data/lerobot/cf_cmd                       # ../../.venv-vla; then ./train_vla.sh start
+python scripts/evaluate_vla.py --backend isaac --headless --policy vla [--warehouse config/warehouse.yaml]
+```
+- [ ] V. VLA pipeline: CPU parts done; Isaac expert baseline, demos, fine-tune, VLA eval, any real flight not run.
 
 ## Phase D: indoor drone inventory scan
 ```bash

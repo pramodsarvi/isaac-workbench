@@ -82,3 +82,12 @@ inventory: per-bay diff vs expected (scanned bays only; unscanned = not_scanned)
 x 3 levels x 3.6 m. Estimated 662 s for 1 drone (3 sorties of ~180 s within the 202 s budget + 2 swaps), 341 s for
 2, 180 s for 3 drones (one sortie each). The mock flies the 3-drone mission in 166 s sim time (~45 s wall) and its
 report matches the map's ground truth (1 low, 1 missing, 1 unexpected; identical stickers counted per position).
+
+## Language commands (VLA, written + CPU-tested, unrun)
+A fine-tuned SmolVLA replaces the waypoint sequencer as the source of setpoints, at 10 Hz and for one drone. Per step: the env
+renders a 256x256 top-down room image (markers, no-fly boxes, drone, altitude bar) -> `policy_server.py` returns
+`(vx, vy, vz, yaw_rate)` -> `vla/safety.Governor` (validity, clip to half the controller limits, rate limit, fence/no-fly
+look-ahead, altitude band; latched landing on breach, low battery, tilt, e-stop, 3 s link loss) -> `CascadedPID.update(vel_sp=..,
+yaw_sp=..)` -> mixer. The governor reuses Phase D's map and thresholds (`WarehouseFence`). Takeoff/landing stay scripted. Demos come
+from a scripted expert that routes around no-fly zones (`collect_vla_demos.py`, resumable); `evaluate_vla.py` compares expert and
+VLA on seeds >= 1000 with Wilson intervals and governor statistics. See `docs/VLA.md`.

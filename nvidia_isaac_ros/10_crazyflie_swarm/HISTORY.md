@@ -12,6 +12,8 @@ Workbench-wide decisions: [../../HISTORY.md](../../HISTORY.md).
   scan planner, synthetic photos + QR decode + dedupe, 08-compatible inventory report, mock backend on the numpy
   dynamics, mission runner with safety, CLI + web UI. Next for Phase D: `gpu/run_all.sh` on the GPU box (Isaac
   shelf scene + cameras), then real Crazyflies per HANDOFF's first-day checklist.
+- **VLA layer (2026-12-04) written + CPU-tested** (kinematic stand-in and the real numpy CascadedPID in the loop): language task -> SmolVLA velocity
+  setpoint -> always-on governor (Phase D fence / no-fly / battery rules) -> existing controller. Isaac, real drones, LeRobot, training: unrun. See `docs/VLA.md`.
 - Next, on the GPU box, in order:
   1. `python tools/import_mjcf.py` -> check `logs/import_report.json` (one rigid body, mass 0.027).
   2. `./run.sh --hover --n 1 --headless --steps 5000` -> z_mean must settle at 1.03 m (spawn 0.03 + 1.0).
@@ -89,7 +91,20 @@ Workbench-wide decisions: [../../HISTORY.md](../../HISTORY.md).
 - **2026-12-04 Isaac: same shelves rendered to face textures by the synthetic renderer.** The Isaac scene uses the
   exact label layout the mock decodes, so mock and Isaac reports should match row for row. Unrun.
 
+- **2026-12-04 Language-commanded flight: VLA outputs a velocity setpoint, the governor always clamps it, the existing controller flies.**
+  SmolVLA predicts `(vx, vy, vz, yaw_rate)` at 10 Hz into `CascadedPID(vel_sp, yaw_sp)`. Reason: keeps the 500 Hz loop and the
+  limits out of the model's reach. The governor reuses Phase D's fence, no-fly zones, altitude band and battery threshold
+  (`WarehouseFence`) and lands (latched) on breach / low battery / tilt / 3 s of silence. Rejected: VLA at the rate-loop level;
+  a `--no-safety` flag (none exists); letting the VLA take off / land (scripted instead).
+- **2026-12-04 VLA observation = synthetic top-down render**, not the AI-deck stream (grayscale QVGA, no use for colour words);
+  a real camera is future work. Single drone only; no cflib code written for the VLA path.
+- **2026-12-04 Generic VLA modules copied from 09** (`protocol/runner/dataset/render.py`): no `common/vla_cmd` existed when started; a sibling WIP `common/vla_cmd` appeared mid-task and was not reused (3-D normalised locomotion command, camera-based, no governor/geofence; still changing).
+- **2026-12-04 Honest framing:** the scripted expert already solves the task; the VLA's best case is to match it. We measure the gap.
+
 ## Timeline
+- **2026-12-04** VLA layer written (`src/crazyflie_swarm/vla/`, `scripts/{collect_vla_demos,evaluate_vla,run_vla}.py`,
+  `tools/to_lerobot.py`, `train_vla.sh`, `docs/VLA.md`, 2 test files). CPU only (kinematic stand-in and the real numpy
+  CascadedPID); Isaac, real drones, LeRobot, training unrun.
 - **2026-12-03** Scaffolded. Bundled Menagerie cf2 + SOURCE.md, wrote tools/import_mjcf.py (05_microduck pattern),
   params / mixer / dynamics / controller / swarm / sim_env, run_sim.py modes, 32 CPU tests passing. Not run in Isaac.
 

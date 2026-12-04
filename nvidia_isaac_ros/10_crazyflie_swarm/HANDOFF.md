@@ -10,6 +10,13 @@ Nothing run in Isaac Sim yet.
 3. If good: tick README stages, add HISTORY entry, `tools/push_stage.sh nvidia_isaac_ros/10_crazyflie_swarm "..."`.
 4. Stage 4: Isaac Lab direct env with the same wrench action path (actions = normalised thrust + body rates).
 
+## VLA layer (2026-12-04) - read `docs/VLA.md`
+Written and CPU-tested, NOT run: `src/crazyflie_swarm/vla/`, `scripts/{collect_vla_demos,evaluate_vla,run_vla}.py`, `tools/to_lerobot.py`,
+`train_vla.sh`. CPU: `python -m pytest tests/test_vla_*.py`. GPU box after Phase D steps 1-2: expert baseline `--backend isaac`
+(checks `isaac_env.py`), collect (resumable), convert, train, serve, evaluate. Real drone: NOT written; do not fly the VLA before a
+long clean Isaac run, and only with the first-day checklist below (net, mats, kill switch). The governor has no off switch; its E-STOP is a controlled
+landing, the motor-cut E-STOP is separate. `protocol/runner/dataset/render.py` are copies of 09's.
+
 ## Phase D: indoor drone inventory scan (2026-12-04)
 Status: planner, perception, report, mock backend, runner + safety, CLI + web app written and CPU-tested
 (59 tests incl. the 32 above, ~2.5 min: `python -m pytest tests`, needs numpy scipy pyyaml opencv-python-headless).
