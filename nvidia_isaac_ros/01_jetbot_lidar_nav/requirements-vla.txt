@@ -1,0 +1,3 @@
+# VLA environment for the language-conditioned navigation task: the same ../../.venv-vla as 07_so101_vla
+# (LeRobot 0.7.0 + SmolVLA). Create it once with ../07_so101_vla/tools/setup_vla_venv.sh.
+-r ../07_so101_vla/requirements-vla.txt

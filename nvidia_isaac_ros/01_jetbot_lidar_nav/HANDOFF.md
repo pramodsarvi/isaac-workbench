@@ -1,5 +1,46 @@
 # HANDOFF: jetbot_lidar_nav
 
+## UPDATE 2026-12-04: VLA pipeline ("go to the red box"), written on a Mac, **nothing run in Isaac Sim, nothing trained**
+Read README "Language-conditioned VLA". Status: CPU tests 29/29 (`python -m pytest tests`; needs numpy, pillow, pytest only).
+Not run in Isaac Sim: `sim_env.py`, `vla_collect/evaluate/run.py`, `tools/check_vla_env.py`, `eval.sh`. Plumbing-checked once on the Mac
+(LeRobot 0.7.0, CPU, fake-sim data, 2 training steps): `tools/to_lerobot.py`, `train.sh`'s policy arguments, `policy_server.py`. Never run on the
+GPU box; no model trained. The results table in the README is all "not run".
+
+### Next steps (GPU box), in order
+1. `../07_so101_vla/tools/setup_vla_venv.sh` if `../../.venv-vla` is missing. `python -m pytest tests` (sanity, any env with numpy/pillow/pytest).
+2. `./run.sh tools/check_vla_env.py --headless`. Read `logs/check_vla_start.png`: camera facing forward with pillars visible? Likely fixes:
+   - `sim_env.CAM_POS` / the chassis prim path `/World/Jetbot/chassis` (the camera is created under it; if the prim is missing the camera
+     renders from the origin) and the robot's forward axis (assumed +x, as `run_sim.py`'s yaw use implies);
+   - "robot did not reach its start pose": `WheeledRobot.set_world_poses` may need `positions`/`orientations` as torch/warp arrays;
+   - "box prim did not move": the cubes' translate op is set in USD; if PhysX keeps the old collider pose use
+     `XformPrim(path, reset_xform_op_properties=True).set_world_poses` as `07_so101_vla/sim_env.py` does for its bowl.
+3. `./run.sh scripts/vla_evaluate.py --headless --policy expert --name expert --episodes 50`. Need > 90% before collecting. If it
+   is low look at `outcomes` in `logs/eval_expert.json`: `collision` means the real Jetbot is wider/laggier than the 0.12 m disc
+   and 0.25 m planning margin (`task.ROBOT_R`, `INFLATE`); `timeout` means it cannot reach 0.3 m/s (`V_MAX`) or turns slowly.
+4. Collect worlds 0 and 1 (README commands; resumable: rerun the same command after a stop), `tools/to_lerobot.py` (worked on fake-sim
+   demos on the Mac with LeRobot 0.7.0; the 2-step CPU run also confirmed the base weights load), `./train.sh start` (the policy args worked for 2 CPU steps; batch size/GPU memory untested).
+5. `eval.sh` for the fine-tune, then held-out phrasing and `--world 100`; a `--policy random` floor run (needs no model). Record every number in the README table.
+6. Optional: `--expert ppo` data (policies/policy.pt tracking the planner's waypoints; check it actually goes through doorways).
+
+### Known limit
+In 63% of layouts the pillar is in another room (hidden at every heading from the start spot): the policy cannot read those actions off the
+image and has no memory. Consider same-room layouts or a waypoint input before judging the VLA (README "Expert behaviour").
+
+### Training fallback
+`train.sh` uses `--policy.type=smolvla --policy.pretrained_path=lerobot/smolvla_base` so features come from our dataset (state 20,
+action 2). `lerobot-train` 0.7.0 accepted exactly these arguments in a 2-step CPU check on the Mac (fake data), and `policy_server.py`
+loaded the checkpoint. If it rejects them on the GPU box, read the error first. Untried alternatives: `--policy.path=lerobot/smolvla_base` plus
+explicit input/output feature overrides, or zero-padding our state to the base's 6 dims is NOT possible (20 > 6); shrink the lidar
+pooling (`contract.LIDAR_POOL`) only if the policy cannot take 20 dims.
+
+### Gotchas (VLA)
+- `scripts/evaluate.py` is the old 2D PPO evaluation; the VLA one is `scripts/vla_evaluate.py`. `run.sh` takes a script as first arg.
+- Furniture is fixed per Isaac process (`--world` = house seed); one process cannot switch worlds.
+- Training layouts use RNG `[0, run_seed, attempt]`, evaluation `[1, seed]`; run seeds must be < 1000, eval seeds >= 1000.
+- Do not delete `data/raw/<run>/progress.json` while keeping the episodes unless you accept repeated layouts: it holds the attempt counter.
+- The state's lidar bins are analytic, not the RTX sensor (README).
+- Episodes are 100-900 frames (10 Hz, up to 90 s); frames are stored as JPEG in `data/raw/`. `data/` and `outputs/` are git-ignored.
+
 State as recorded on 2026-12-02. **This project was not re-run on the current A100 machine**; everything below comes from the
 README, the training log and git history. Read `HISTORY.md` and `README.md` too.
 
