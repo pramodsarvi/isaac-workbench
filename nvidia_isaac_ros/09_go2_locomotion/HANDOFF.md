@@ -1,5 +1,57 @@
 # HANDOFF: go2_locomotion
 
+## UPDATE 2026-12-05 (new box: RTX 6000 Ada 48 GB shared, conda env_isaacsim, Isaac Sim 6.1.0 pip; NO Isaac Lab)
+What ran here (headless, one Isaac process at a time):
+- `tools/fetch_assets.sh`: 7 meshes, 25 MB, all sha256 OK (pinned de7f712), 2 s.
+- `python scripts/import_urdf.py`: OK. 39 rigid bodies (incl. rotors, calflower, Head), 38 joints, 12 actuated DOFs; FEET/THIGHS/base
+  survived (`merge_fixed_joints=False` held; `robot_type="Quadruped"` accepted). Physics variant set to physx. Total mass 16.28 kg.
+  Articulation root = `/World/Go2/Geometry/base`; `import_report.json` `link_prefix` = `Geometry/`; links are NESTED
+  (`Geometry/base/FL_hip/FL_thigh/FL_calf/FL_foot`).
+- `./run.sh --headless --steps 1000` -> **STAND OK** (`logs/stand_check.json`): base z 0.312 m, tilt 1.0 deg, max joint err 0.058 rad,
+  steady from t=1 s, at the check servo kp 100 / kd 2.
+- Training gains kp 25 / kd 0.5 (same script, `--kp 25 --kd 0.5`, 10 s): upright, z 0.275 m, tilt 3-4 deg, but joint err 0.29-0.46 rad
+  (calves sag under load, slow pitch rocking: underdamped). kp 25 / kd 2: z 0.277 m, tilt 0.3 deg, steady calf sag 0.28 rad.
+  kp 100 / kd 2: err 0.06 rad. Error scales ~1/kp, so the model is consistent; 25/0.5 simply cannot meet a 0.1 rad hold gate.
+- CPU tests (venv with pytest layered on env_isaacsim, CUDA hidden): test_robot 8/8, test_task 10/10, test_vla_safety 25/25
+  (7 min: this sandbox gets ~10 % of a core), test_vla_pipeline + test_train_smoke + `../tests/smoke_train.py`: see HISTORY 2026-12-05.
+- `scripts/evaluate_vla.py --policy expert --episodes 20` (mock backend, CPU): 20/20 = 100 % (Wilson 95 % CI 84-100 %),
+  governor aborted 0, acted in 20 episodes (49 rate-limit flags).
+- Sim speed here: ~15 physics steps/s wall for ONE Go2 at 200 Hz (600 steps in ~40 s), CPU-starved sandbox, not a GPU limit.
+
+Fixes (this project only):
+1. `scripts/run_sim.py`: **Go2 landed on its back** (tilt 180 deg, z 0.057 m). Cause: `world.reset()` steps with q = 0 (legs straight,
+   base origin at 0.03 m, i.e. inside the ground); depenetration left the root spinning at -18 rad/s roll, and `set_world_poses`
+   keeps velocities. Fix: `bot.set_velocities(zeros)` after the reset pose. Same pattern applies to any script that teleports after
+   `world.reset()` (e.g. `vla/isaac_env.py` if it does that; unchecked, it needs Isaac Lab).
+2. `scripts/run_sim.py`: `--kp/--kd` flags; default check servo 100 / 2 (was the training 25 / 0.5, which fails the 0.1 rad gate by
+   physics, see above). JSON now records kp/kd. `common/run_training.sh go2` gates on this file and now passes.
+3. `run.sh`: vglrun gate `ls /dev/dri/renderD*` (this box has renderD135, not 128). env path was already `../../env.sh`.
+4. `setup_lab.sh`: refuses to install into conda `env_isaacsim` (workbench rule; `isaaclab.sh --install` pip-installs into the active
+   python). Accepts an active venv (re-activated after `env.sh`, `CONDA_PREFIX` hidden from isaaclab.sh). NOTE: this makes
+   `common/run_training.sh go2` stop at step 2 ("Isaac Lab install failed") until Isaac Lab exists somewhere importable.
+
+Blocked: Isaac Lab is not installed (not allowed in this session). Proposed install (needs approval; ~GBs; network):
+```bash
+cd /root/isaac-workbench && source env.sh
+python -m venv --system-site-packages .venv-lab && source .venv-lab/bin/activate   # layered on env_isaacsim, isaacsim visible
+cd ~/IsaacLab && git checkout <tag matching Isaac Sim 6.1>   # check the README table first
+cd /root/isaac-workbench/nvidia_isaac_ros/09_go2_locomotion && ./setup_lab.sh
+```
+`common/run_training.sh` sources `env.sh` (conda) and would then not see `.venv-lab`: shared fix needed there
+(re-activate `$VIRTUAL_ENV` after `env.sh`, like setup_lab.sh here). Then:
+```bash
+source ../../env.sh && source ../../.venv-lab/bin/activate
+python ../common/preflight.py . --headless      # 4 envs
+../common/run_training.sh go2 --quick           # 50 iters, run rough_quick
+../common/run_training.sh go2                   # 1500 iters
+```
+Expected first preflight problem: contact sensor `prim_path = .../Robot/Geometry/.*` (lab_env.py line ~79). Isaac Lab matches regexes
+per path level, and the links are nested under `Geometry/base/...`, so it likely finds only `base`, not `FL_foot`/thighs; the chain
+will then fall back to `--no-contacts`. Fix in lab_env.py once Lab can be run (e.g. one regex per depth, or rigid-body paths from
+`import_report.json`). Unverified until Isaac Lab runs.
+
+---
+State on 2026-12-03 (below, unchanged).
 State on 2026-12-03. Read `HISTORY.md` (decisions, timeline), `README.md` and `PROCESS.md` too. Update this before you stop.
 
 ## Where it stands
@@ -23,8 +75,8 @@ Gotchas: the governor has no off switch; `protocol/runner/dataset/render.py` are
 cd nvidia_isaac_ros/09_go2_locomotion && source ../../env.sh
 tools/fetch_assets.sh                     # needs network; idempotent
 python scripts/import_urdf.py             # prints bodies/joints; asserts FEET/THIGHS/base/joints survived
-./run.sh --headless --steps 1000          # STAND OK expected: z 0.30-0.34 m, tilt < 2 deg
-./setup_lab.sh                            # once
+./run.sh --headless --steps 1000          # STAND OK (measured 2026-12-05: z 0.312 m, tilt 1.0 deg, err 0.058 rad)
+./setup_lab.sh                            # once, inside a venv layered on env_isaacsim (refuses env_isaacsim itself)
 python ../common/preflight.py . --headless          # 4 envs, random actions
 ../common/run_training.sh go2 --quick     # 50-iter sanity run (run rough_quick)
 ../common/run_training.sh go2             # full: 1500 iters, background, log in logs/pipeline_*.log

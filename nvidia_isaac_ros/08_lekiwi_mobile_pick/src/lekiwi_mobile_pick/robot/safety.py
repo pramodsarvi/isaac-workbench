@@ -28,6 +28,21 @@ from lekiwi_mobile_pick import omni_base as B
 from lekiwi_mobile_pick.robot.base import EStopError, LeKiwiBackend, RobotError
 
 
+def with_heartbeat(robot, fn, *args, max_s=30.0, **kw):
+    """Run a pure-compute step (A* planning, IK, QR decoding: no motion commands inside fn) on this thread with the
+    watchdog's heartbeat deadline extended to max_s, then kick. Added 2026-12-05: on the shared EPYC box one 07 IK
+    solve took 0.8-1.5 s and an A* plan 0.3-10 s under CPU contention (load avg 95, other jobs), so kicks between calls could not keep a 1 s watchdog
+    fed; a worker thread + kicking loop did not either (the main thread woke 0.3 s late, GIL held by numpy IK).
+    The base is stopped by its 0.5 s deadman while we compute; a computation longer than max_s still e-stops."""
+    hold = getattr(robot, "computing", None)
+    if hold is None:
+        if hasattr(robot, "kick"):
+            robot.kick()
+        return fn(*args, **kw)
+    with hold(max_s):
+        return fn(*args, **kw)
+
+
 class SafetyViolation(RobotError):
     pass
 
@@ -183,6 +198,17 @@ class SafeLeKiwi(LeKiwiBackend):
         self._last_kick = self.clock()
 
     @contextlib.contextmanager
+    def computing(self, max_s):
+        """Heartbeat deadline = max_s (not watchdog_s) while a known slow, motion-free computation runs."""
+        self.kick()
+        self._hold_until = self.clock() + max_s
+        try:
+            yield self
+        finally:
+            self._hold_until = None
+            self.kick()
+
+    @contextlib.contextmanager
     def armed(self):
         self._armed += 1
         self.kick()
@@ -199,7 +225,10 @@ class SafeLeKiwi(LeKiwiBackend):
         """One watchdog check (the thread calls this every 50 ms; tests call it directly with a fake clock)."""
         if not self._armed or self.estopped:
             return
-        if self.clock() - self._last_kick > self.cfg["watchdog_s"]:
+        hold = getattr(self, "_hold_until", None)
+        if hold is not None and self.clock() < hold:
+            pass                                    # inside computing(): deadline is hold, not watchdog_s
+        elif self.clock() - self._last_kick > self.cfg["watchdog_s"]:
             self.estop("watchdog: no heartbeat")
             return
         if not getattr(self.inner, "watchdog_poll", True):

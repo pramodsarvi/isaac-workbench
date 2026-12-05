@@ -27,7 +27,7 @@ if want 0; then
     say "step 0: environment + CPU tests"
     [ "$DRY_RUN" = 1 ] || nvidia-smi --query-gpu=name,memory.used,memory.total --format=csv,noheader | tee -a "$LOG" || { say "no GPU"; exit 1; }
     env_on
-    run "python -c 'import yaml, cv2, scipy' 2>/dev/null || pip install pyyaml opencv-python-headless scipy"
+    run "python -c 'import yaml, cv2, scipy'" || { say "env_isaacsim lacks yaml, cv2, scipy: never pip-install into it (workbench rule); fix the env"; exit 1; }
     run "(cd $HERE && python -m pytest -q tests 2>&1 | tail -3 | tee logs/gpu_step0.log)"
   fi
 fi

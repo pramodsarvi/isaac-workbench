@@ -29,7 +29,7 @@ from lekiwi_mobile_pick.nav.navigator import Navigator
 from lekiwi_mobile_pick.robot import arm as A
 from lekiwi_mobile_pick.robot.base import EStopError, RobotError, stow_pose
 from lekiwi_mobile_pick.robot.mock import grasp_height
-from lekiwi_mobile_pick.robot.safety import SafetyViolation
+from lekiwi_mobile_pick.robot.safety import SafetyViolation, with_heartbeat
 
 
 class VLAClient:
@@ -158,7 +158,7 @@ class Executor:
             if f is not None:
                 frames.append(f)
                 self.robot.kick()
-                payloads |= set(PER.decode_qr(f))      # 0.3-0.5 s on a laptop: heartbeat on both sides
+                payloads |= set(with_heartbeat(self.robot, PER.decode_qr, f))  # 0.3-0.6 s
             self.robot.kick()
         if pan_deg and any(pan_deg):
             self._check_nav(self.nav.dock(here), "pan back")
@@ -277,8 +277,8 @@ class Executor:
                 self.log.event("vla_unavailable", error=str(e))
         self.robot.stop_base()
         self.robot.kick()
-        traj, info = A.plan_pick(self.robot.get_arm(), g_arm, yaw_arm, fps=1.0 / self.robot.dt,
-                                 tick=self.robot.kick)   # IK: ~0.1-0.3 s
+        traj, info = with_heartbeat(self.robot, A.plan_pick, self.robot.get_arm(), g_arm, yaw_arm,
+                                    fps=1.0 / self.robot.dt)   # IK: 0.1 s (laptop) to 3 s (loaded EPYC)
         self.robot.kick()
         self.log.event("pick_plan", grasp_arm=g_arm, **info)
         self._stream(traj)

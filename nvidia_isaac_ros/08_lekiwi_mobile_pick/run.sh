@@ -10,7 +10,7 @@ case "$1" in
   --app) shift; script="scripts/run_app.py --backend sim" ;;
   --e2e) shift; script=scripts/sim_e2e.py ;;
 esac
-if [[ " $* " != *" --headless "* ]] && command -v vglrun >/dev/null && [ -e /dev/dri/renderD128 ]; then
+if [[ " $* " != *" --headless "* ]] && command -v vglrun >/dev/null && ls /dev/dri/renderD* >/dev/null 2>&1; then
   exec vglrun -d egl0 python $script "$@"
 fi
 exec python $script "$@"

@@ -17,6 +17,7 @@ import numpy as np
 
 from lekiwi_mobile_pick import omni_base as B
 from lekiwi_mobile_pick.nav import planner as P
+from lekiwi_mobile_pick.robot.safety import with_heartbeat
 
 
 class NavResult(dict):
@@ -40,7 +41,8 @@ class Navigator:
         self.last_path = []
 
     def plan(self, goal):
-        return P.plan(self.room, self.robot.get_pose()[:2], np.asarray(goal, float)[:2])
+        start = self.robot.get_pose()[:2]          # robot calls stay on this (main) thread
+        return with_heartbeat(self.robot, P.plan, self.room, start, np.asarray(goal, float)[:2])
 
     def _drive(self, waypoints, goal_yaw, final_ctl, mid_ctl, max_steps):
         """Follow waypoints; returns status string."""

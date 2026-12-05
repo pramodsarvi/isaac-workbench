@@ -34,15 +34,15 @@ duck.set_joint_positions(pos[None]); duck.set_joint_position_targets(pos[None])
 def act(q):
     tgt = np.zeros(len(names)); tgt[idx] = q; duck.set_joint_position_targets(tgt[None])
 for _ in range(250): world.step(render=False)
-for _ in range(5): world.step(render=True)                      # warm up the renderer
+for _ in range(5): world.render()                               # warm up the renderer (no physics advance)
 dur = T.SHOW_DURATION if a.trick == "show" else 8.0
 every = int(round(500 / a.fps)); step = 0; t = 0.0
 while t < dur:
     name, q = T.show_targets(t) if a.trick == "show" else (a.trick, T.targets(a.trick, t))
     act(q)
     cap = step % every == 0
-    world.step(render=cap)
-    if cap: rec.grab()
+    world.step(render=False)        # step(render=True) would run a whole rendering_dt (10 physics steps)
+    if cap: world.render(); rec.grab()
     t += 1 / 500; step += 1
     if step % 2500 == 0: print(f"t={t:5.1f}s {name:13s} base_z={duck.get_world_poses()[0][0][2]:.3f} frames={rec.n}", flush=True)
 print("frames:", rec.n); app.close()

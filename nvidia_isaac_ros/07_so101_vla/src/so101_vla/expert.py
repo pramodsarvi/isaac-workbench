@@ -14,6 +14,11 @@ GRASP_Z = 0.012                      # tool point height when closing (cube is 3
 ABOVE, LIFT, CARRY_Z = 0.07, 0.09, 0.11
 JAW_ROLL_OFFSET = 0.0                # wrist_roll that makes the jaws close across +-y of the tool; CHECK on GPU box
 TILTS = (np.pi / 2, np.radians(70), np.radians(55))  # try straight down first, tilt toward the robot if unreachable
+# The tool point (gripper_frame_link) lies on the FIXED jaw's inner face (tool-frame x = 0, measured from the URDF meshes
+# on 2026-12-05); the moving jaw opens toward -x. Aiming the tool point at the cube centre landed the fixed jaw on the
+# cube top in PhysX (tool stuck at z 0.038, 0/1 grasps). The cube centre must sit half a cube (+1.5 mm clearance) along
+# -x: jaw_centre() is that point, and the plan aims it, not the tool point, at the cube and the bowl.
+JAW_CENTRE_X = -0.0165
 
 
 def _smooth(n):
@@ -27,6 +32,17 @@ def _lim5(roll=None):
     if roll is not None:
         lo[4] = hi[4] = roll
     return lo, hi
+
+
+def jaw_centre(q5):
+    """Where a gripped cube's centre is (base frame) for arm joints q5."""
+    T = K.fk(np.asarray(q5, float)[:5])
+    return T[:3, 3] + JAW_CENTRE_X * T[:3, 0]
+
+
+def tool_offset(q5):
+    """Tool point minus jaw centre for this pose (depends on heading, pitch and roll, not on small moves)."""
+    return -JAW_CENTRE_X * K.fk(np.asarray(q5, float)[:5])[:3, 0]
 
 
 def solve(pos, q0, tol=3e-3, pitch=None, roll=None):
@@ -89,24 +105,30 @@ def plan(q_start, cube_xy, cube_yaw, bowl_xy, fps=C.FPS, rng=None):
             q = np.clip(np.r_[q5, g], lo, hi)
             yield q.astype(np.float32)
 
-    grasp = np.array([cube_xy[0], cube_xy[1], GRASP_Z])
+    grasp_c = np.array([cube_xy[0], cube_xy[1], GRASP_Z])   # where the jaw centre must close
     n_down, n_close, n_hold, n_lift = n(0.8, 1.0), n(0.4, 0.5), n(0.3, 0.4), n(0.6, 0.8)
-    down = [grasp + [0, 0, ABOVE * (1 - s)] for s in _smooth(n_down)]
-    up = [grasp + [0, 0, LIFT * s] for s in _smooth(n_lift)]
     roll = roll_for(seed, cube_yaw)   # jaw angle from the cube's yaw relative to the arm heading; pinned in every IK
     seed[4] = roll
     # pre-solve the vertical descent and lift for each pitch; take the most vertical one that is clean end to end
     for pitch in TILTS:
-        q_above5, e, _ = solve(grasp + [0, 0, ABOVE], seed, pitch=pitch, roll=roll)
+        q_c5, e, _ = solve(grasp_c + [0, 0, ABOVE], seed, pitch=pitch, roll=roll)
         if e > 3e-3:
             continue
+        grasp = grasp_c + tool_offset(q_c5)            # tool-point target that puts the jaw centre on the cube
+        q_above5, e, _ = solve(grasp + [0, 0, ABOVE], q_c5, pitch=pitch, roll=roll)
+        if e > 3e-3:
+            continue
+        down = [grasp + [0, 0, ABOVE * (1 - s)] for s in _smooth(n_down)]
+        up = [grasp + [0, 0, LIFT * s] for s in _smooth(n_lift)]
         qs_down, ok1 = chain(down, q_above5, pitch, roll=roll)
         qs_up, ok2 = chain(up, qs_down[-1], pitch, roll=roll)
         if ok1 and ok2:
             break
     else:  # nothing clean: move in joint space between the endpoint solutions (smooth, slightly curved path)
         pitch = TILTS[-1]
-        q_above5, _, _ = solve(grasp + [0, 0, ABOVE], seed, roll=roll)
+        q_c5, _, _ = solve(grasp_c + [0, 0, ABOVE], seed, roll=roll)
+        grasp = grasp_c + tool_offset(q_c5)
+        q_above5, _, _ = solve(grasp + [0, 0, ABOVE], q_c5, roll=roll)
         q_grasp5, _, _ = solve(grasp, q_above5, roll=roll)
         q_lift5, _, _ = solve(grasp + [0, 0, LIFT], q_grasp5, roll=roll)
         qs_down = [q_above5 + s * (q_grasp5 - q_above5) for s in _smooth(n_down)]
@@ -122,6 +144,7 @@ def plan(q_start, cube_xy, cube_yaw, bowl_xy, fps=C.FPS, rng=None):
     yield from play(qs_up, GRIPPER_CLOSED, roll)                                  # 4. lift
     drop = np.array([bowl_xy[0], bowl_xy[1], CARRY_Z])
     q_drop = pose(drop, GRIPPER_CLOSED, q[:5], q[4])
+    q_drop = pose(drop + tool_offset(q_drop[:5]), GRIPPER_CLOSED, q_drop[:5], q[4])   # jaw centre (cube) over the bowl
     yield from joint_move(q_drop, n(1.2, 1.6))                                    # 5. carry over the bowl
     opened = q.copy()
     opened[5] = GRIPPER_OPEN

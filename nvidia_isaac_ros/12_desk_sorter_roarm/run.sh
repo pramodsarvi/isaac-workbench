@@ -11,7 +11,7 @@ set -e
 cd "$(dirname "$0")"
 if [[ " $* " == *" --backend sim "* ]]; then
   source ../../env.sh
-  if [[ " $* " != *" --headless "* ]] && command -v vglrun >/dev/null && [ -e /dev/dri/renderD128 ]; then
+  if [[ " $* " != *" --headless "* ]] && command -v vglrun >/dev/null && ls /dev/dri/renderD* >/dev/null 2>&1; then
     exec vglrun -d egl0 python scripts/run_app.py "$@"
   fi
   exec python scripts/run_app.py "$@"

@@ -38,7 +38,8 @@ if want 0; then
   # CPU tests in a plain venv (02 HANDOFF: pxr-dependent tests must not run inside the Isaac env); non-fatal
   run "( [ -x $HERE/.venv/bin/python ] || (python3 -m venv $HERE/.venv && $HERE/.venv/bin/pip install -q -r $HERE/requirements.txt) ) && (cd $HERE && .venv/bin/python -m pytest -q tests) || echo 'WARNING: CPU tests failed or could not run'"
   env_on
-  run "python -c 'import yaml' 2>/dev/null || pip install pyyaml pyserial"   # this project's extra deps (no usd-core here)
+  # never pip-install into env_isaacsim (workbench rule); pyserial is only needed for the real arm (lazy import)
+  run "python -c 'import yaml' || { echo 'env_isaacsim lacks pyyaml: rebuild it with ../../setup.sh, do not pip-install into it'; exit 1; }"
   run "python -c 'import isaacsim, numpy, scipy, yaml' && echo env ok"
 fi
 

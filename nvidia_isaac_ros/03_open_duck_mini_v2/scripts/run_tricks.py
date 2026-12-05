@@ -52,15 +52,34 @@ def act(q):
     tgt = np.zeros(len(names)); tgt[idx] = q
     duck.set_joint_position_targets(tgt[None])
 
-for _ in range(250): world.step(render=not a.headless)   # settle 0.5 s
+# world.step(render=True) runs a whole rendering_dt (10 physics steps) per call: always step physics with render=False
+# and render separately (world.render() does not advance physics) at the 50 Hz rendering rate in the GUI.
+def sim_step(i):
+    world.step(render=False)
+    if not a.headless and i % 10 == 0: world.render()
+
+for i in range(250): sim_step(i)   # settle 0.5 s
 dur = T.SHOW_DURATION if a.trick == "show" else 8.0
 t, step = 0.0, 0
+zmin, zmax, upmin = 1e9, -1e9, 1.0
+def rot(q):                                        # (w, x, y, z) quaternion -> 3x3 rotation matrix
+    w, x, y, z = q
+    return np.array([[1 - 2 * (y * y + z * z), 2 * (x * y - w * z), 2 * (x * z + w * y)],
+                     [2 * (x * y + w * z), 1 - 2 * (x * x + z * z), 2 * (y * z - w * x)],
+                     [2 * (x * z - w * y), 2 * (y * z + w * x), 1 - 2 * (x * x + y * y)]])
+# the root link's own frame is not z-up in this URDF: measure tilt against the body axis that pointed up after settling
+up_body = rot(duck.get_world_poses()[1][0]).T @ np.array([0.0, 0.0, 1.0])
+z = up = float("nan")
 while app.is_running() and t < dur * a.loops:
     tl = t % dur
     name, q = T.show_targets(tl) if a.trick == "show" else (a.trick, T.targets(a.trick, tl))
-    act(q); world.step(render=not a.headless); t += 1 / 500
+    act(q); sim_step(step); t += 1 / 500
     step += 1
+    if step % 10 == 0:                                                # sample the base at 50 Hz
+        P, Q = duck.get_world_poses(); z = P[0][2]
+        up = float((rot(Q[0]) @ up_body)[2])     # world-z of the body axis that was "up" after settling (1 = upright)
+        zmin, zmax, upmin = min(zmin, z), max(zmax, z), min(upmin, up)
     if step % 500 == 0:
-        z = duck.get_world_poses()[0][0][2]
-        print(f"t={t:5.1f}s trick={name:13s} base_z={z:.3f}", flush=True)
+        print(f"t={t:5.1f}s trick={name:13s} base_z={z:.3f} upright={up:.3f}", flush=True)
+print(f"done: {t:.1f}s simulated, base_z min={zmin:.3f} max={zmax:.3f} min_uprightness={upmin:.3f} ({'FELL' if zmin < 0.08 or upmin < 0.7 else 'upright'})", flush=True)
 app.close()

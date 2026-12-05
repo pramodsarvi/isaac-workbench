@@ -21,7 +21,7 @@ per 300 episodes; SmolVLA 12k steps ~7-9 h on a free A100). They are rough. A sh
 
 | # | Step | Command (inside) | Skips when | Time |
 |---|---|---|---|---|
-| 0 | env check | `nvidia-smi`, disk, `.venv-models` (`setup.sh --models`), `pip install pyyaml pyserial pytest` into env_isaacsim if missing, this project's CPU tests | never (fast) | 2 min (+30 min if `setup.sh --models` runs) |
+| 0 | env check | `nvidia-smi`, disk, `.venv-models` (`setup.sh --models`), checks that env_isaacsim has pyyaml (never pip-installs into it; pyserial is only needed for the real arm), this project's CPU tests | never (fast) | 2 min (+30 min if `setup.sh --models` runs) |
 | 1 | expert upper bound | 02 `run_vla.py --objects --expert --headless --episodes 50 --record --name expert` | `02/logs/eval_expert_seen.json` exists | ~15 min |
 | 2 | demo collection | 02 `scripts/collect_many.sh $WORKERS $EPS` (default 2 x 1000) | `ep_*.npz` count in `02/data/raw/obj_w*` >= WORKERS x EPS | ~2.5-3 h |
 | 3 | LeRobot conversion | 02 `tools/to_lerobot.py --glob 'obj_*' --out data/lerobot/roarm_objects` | `meta/info.json` exists and the stamp file's episode count = raw count | ~3 h for 2000 |

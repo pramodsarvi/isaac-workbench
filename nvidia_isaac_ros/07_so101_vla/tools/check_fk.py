@@ -40,16 +40,25 @@ c = K.arm()
 lo = np.array([c.limits[n][0] for n in K.ARM]) * 0.8
 hi = np.array([c.limits[n][1] for n in K.ARM]) * 0.8
 worst = 0.0
+sag = 0.0
 for i in range(20):
     q = rng.uniform(lo, hi)
     arm.set_dof_positions(q[None].astype(np.float32), dof_indices=idx)
     arm.set_dof_position_targets(q[None].astype(np.float32), dof_indices=idx)
     app_utils.update_app(steps=3)
     p_sim = XformPrim(tool).get_world_poses()[0].numpy()[0] - XformPrim(base).get_world_poses()[0].numpy()[0]
-    p_np = K.fk(q)[:3, 3]
-    worst = max(worst, float(np.linalg.norm(p_sim - p_np)))
+    # FK at the joint angles PhysX actually holds: the soft servos sag under gravity within 3 frames, so comparing
+    # against the commanded q mixes tracking error into the FK check (13.7 mm on 2026-12-05).
+    q_meas = np.asarray(arm.get_dof_positions().numpy())[0][np.asarray(idx.numpy() if hasattr(idx, "numpy") else idx)]
+    p_np = K.fk(q_meas)[:3, 3]
+    err = float(np.linalg.norm(p_sim - p_np))
+    worst = max(worst, err)
+    sag = max(sag, float(np.linalg.norm(K.fk(q)[:3, 3] - p_sim)))
     if i < 3:
-        print("q", q.round(3), "sim", p_sim.round(4), "numpy", p_np.round(4))
-print(f"FK max error over 20 poses: {worst * 1000:.2f} mm")
+        print("q", q.round(3), "q_meas", q_meas.round(3), "sim", p_sim.round(4), "numpy", p_np.round(4))
+print(f"FK max error over 20 poses (at measured q): {worst * 1000:.2f} mm")
+print(f"commanded-vs-actual tool offset (sag/tracking after 3 frames): {sag * 1000:.2f} mm")
+ok = worst < 2e-3
+print("FK_CHECK", "PASS" if ok else "FAIL")
 app.close()
-sys.exit(0 if worst < 2e-3 else 1)
+sys.exit(0 if ok else 1)

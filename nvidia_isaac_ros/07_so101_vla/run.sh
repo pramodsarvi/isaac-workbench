@@ -5,7 +5,7 @@ source "$(dirname "$0")/../../env.sh"
 cd "$(dirname "$0")"
 SCRIPT=scripts/run_sim.py
 if [[ "${1:-}" == *.py ]]; then SCRIPT="$1"; shift; fi
-if [[ " $* " != *" --headless "* ]] && command -v vglrun >/dev/null && [ -e /dev/dri/renderD128 ]; then
+if [[ " $* " != *" --headless "* ]] && command -v vglrun >/dev/null && ls /dev/dri/renderD* >/dev/null 2>&1; then
   exec vglrun -d egl0 python "$SCRIPT" "$@"
 fi
 exec python "$SCRIPT" "$@"

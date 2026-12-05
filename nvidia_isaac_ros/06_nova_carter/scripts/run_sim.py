@@ -64,23 +64,40 @@ if assets is None:
     sys.exit(1)
 print(f"[carter] assets: {assets}", flush=True)
 
+
+
+def wait_loaded(what, limit_s=120.0):
+    """Update until the stage reports nothing left to load. Bounded and logged: on 2026-12-05 the unbounded loop spun
+    for 10+ min after the scene had loaded (no network/disk I/O), so stop waiting after limit_s and carry on."""
+    t0 = last = time.time()
+    while stage_utils.is_stage_loading():
+        app.update()
+        if time.time() - last > 15:
+            last = time.time()
+            print(f"[carter] {what}: still loading after {last - t0:.0f} s, status "
+                  f"{omni.usd.get_context().get_stage_loading_status()}", flush=True)
+        if time.time() - t0 > limit_s:
+            print(f"[carter] {what}: gave up waiting after {limit_s:.0f} s; continuing", flush=True)
+            break
+    print(f"[carter] {what}: loaded in {time.time() - t0:.0f} s", flush=True)
+
+
 omni.usd.get_context().open_stage(assets + SCENES[args.scene], None)
 app.update(); app.update()
-while stage_utils.is_stage_loading():
-    app.update()
+wait_loaded(f"scene {args.scene}")
 stage = stage_utils.get_current_stage()
 if args.scene == "warehouse":
     stage_utils.add_reference_to_stage(assets + ROBOT_USD, ROBOT)
     for _ in range(3):
         app.update()
-    while stage_utils.is_stage_loading():
-        app.update()
+    wait_loaded("robot")
 if not stage.GetPrimAtPath(ROBOT).IsValid():
     carb.log_error(f"robot prim {ROBOT} not in the scene; prims under /World: "
                    f"{[str(p.GetPath()) for p in stage.GetPrimAtPath('/World').GetChildren()]}")
     app.close()
     sys.exit(1)
 
+print(f"[carter] robot found; setting sensor gates for profile {args.profile}", flush=True)
 status = sensors.apply(ROBOT, args.profile)
 on = [n.split("/sensors/")[1] for n, s in status.items() if s == "on"]
 bad = {n: s for n, s in status.items() if s not in ("on", "off")}

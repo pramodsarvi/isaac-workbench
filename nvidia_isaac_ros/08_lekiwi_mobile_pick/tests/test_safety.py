@@ -80,6 +80,30 @@ def test_watchdog_estops_and_base_stops(mock_robot, fake_clock):
     mock_robot.send_base([0.1, 0, 0])
 
 
+def test_watchdog_computing_hold_is_bounded(mock_robot, fake_clock):
+    """computing(max_s) (slow IK / A* / QR, 2026-12-05) stretches the heartbeat deadline to max_s, no further."""
+    from lekiwi_mobile_pick.robot.safety import with_heartbeat
+
+    wd = mock_robot.cfg["watchdog_s"]
+
+    def slow(dt):
+        fake_clock.t += dt
+        mock_robot.check_watchdog()
+        return dt
+
+    with mock_robot.armed():
+        assert with_heartbeat(mock_robot, slow, 3 * wd, max_s=5 * wd) == 3 * wd   # longer than watchdog_s: fine
+        assert not mock_robot.estopped
+        fake_clock.t += wd + 0.01                                                  # hold ended: normal deadline
+        mock_robot.check_watchdog()
+        assert mock_robot.estopped
+    mock_robot.reset_estop()
+    with mock_robot.armed():
+        with_heartbeat(mock_robot, slow, 2 * wd, max_s=wd)                         # over max_s: e-stop
+        assert mock_robot.estopped
+    mock_robot.reset_estop()
+
+
 def test_watchdog_idle_when_not_armed(mock_robot, fake_clock):
     fake_clock.t += 100
     mock_robot.check_watchdog()

@@ -24,7 +24,7 @@ if want 0; then
   nvidia-smi --query-gpu=name,memory.used,memory.total --format=csv,noheader | tee -a "$LOG" || { say "no GPU"; exit 1; }
   run "( [ -x $HERE/.venv/bin/python ] || (python3 -m venv $HERE/.venv && $HERE/.venv/bin/pip install -q numpy pyyaml pytest opencv-python-headless) ) && (cd $HERE && .venv/bin/python -m pytest -q tests | tail -3) || echo 'WARNING: CPU tests failed or could not run'"
   env_on
-  run "python -c 'import yaml, cv2' 2>/dev/null || pip install pyyaml opencv-python-headless"
+  run "python -c 'import yaml, cv2'" || { say "env_isaacsim lacks yaml, cv2: never pip-install into it (workbench rule); fix the env"; exit 1; }
   run "python -c 'import isaacsim, numpy, yaml, cv2' && echo env ok"
   [ -f "$HERE/../02_roarm_m2s_pick/assets/objects/catalog.json" ] || { say "02's object catalog missing (git pull)"; exit 1; }
   [ -f "$HERE/../07_so101_vla/assets/robots/so101/urdf/so101.urdf" ] || { say "07's SO-101 URDF missing (git pull)"; exit 1; }

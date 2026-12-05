@@ -195,24 +195,35 @@ def test_lerobot_backend_units_and_keys(app_cfg):
 
 
 def test_real_clock_watchdog_never_fires_during_tasks(room, catalog, app_cfg):
-    """Wall-clock watchdog thread live with a tight 0.35 s deadline: slow steps (QR decoding, IK, A*) must still be
-    bracketed by heartbeats, else a real run would e-stop itself mid-pick."""
+    """Wall-clock watchdog thread live with a tight 0.35 s deadline: slow steps (QR decoding, IK, A*) must run inside
+    a bounded computing() hold (safety.with_heartbeat) and everything else must kick often, else a real run would
+    e-stop itself mid-pick. (Before 2026-12-05 kicks went between calls; on a loaded shared box one IK solve alone
+    took > 1 s.)"""
+    import contextlib
     import time
 
     from lekiwi_mobile_pick.robot import make_robot
 
     cfg = dict(app_cfg, safety=dict(app_cfg["safety"], watchdog_s=0.35))
     r = make_robot("mock", room, cfg, catalog=catalog)
-    gaps, last = [], [time.time()]
-    kick = r.kick
+    gaps, last, held = [], [time.time()], [False]
+    kick, computing = r.kick, r.computing
 
     def timed_kick():
         now = time.time()
-        gaps.append(now - last[0])
+        if not held[0]:                     # the gap that ends a computing() hold is covered by the hold
+            gaps.append(now - last[0])
+        held[0] = False
         last[0] = now
         kick()
 
-    r.kick = timed_kick
+    @contextlib.contextmanager
+    def timed_computing(max_s):
+        with computing(max_s):
+            held[0] = True
+            yield r
+
+    r.kick, r.computing = timed_kick, timed_computing
     try:
         ex = Executor(r, room, catalog, dict(app_cfg["executor"], pace=False, handover_timeout_s=0.0),
                       detector=PER.MockDetector(r.inner))

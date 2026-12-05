@@ -294,3 +294,78 @@ class MicroduckEnv(DirectRLEnv):
         self.actor_obs.reset(env_ids); self.swing.reset(env_ids); self.head_bias.reset(env_ids)
         self.contact_est.reset(env_ids)
         if not hasattr(self, "w_action_rate"): self._curricula()
+
+
+# ==================================================================================================================
+# Tricks (motion imitation): same robot, actuators, DR, delay, pushes and CoM curricula as walking; different commands,
+# observations and rewards (src/microduck/trick_task.py). Action is a residual on the trick reference.
+from microduck import trick_task as tt
+TRICK = tt.TrickTaskCfg()
+
+
+@configclass
+class MicroduckTrickCfg(MicroduckCfg):
+    trick: tt.TrickTaskCfg = TRICK
+    observation_space = vt.actor_obs_dim(NJ) + tt.extra_obs_dim(len(TRICK.tricks), NJ)
+    critic_space = vt.critic_obs_dim(NJ) + tt.extra_obs_dim(len(TRICK.tricks), NJ) + 1   # + reference trunk height
+
+
+class MicroduckTrickEnv(MicroduckEnv):
+    cfg: MicroduckTrickCfg
+
+    def __init__(self, cfg, render_mode=None, **kw):
+        super().__init__(cfg, render_mode, **kw)
+        self.tricks = tt.TrickCommands(cfg.trick, self.num_envs, self.device, seed=cfg.seed)
+        self.z_stand = cfg.trick.stand_height
+
+    def _pre_physics_step(self, actions):
+        self._curricula()                                           # CoM DR stages (velocity commands are unused)
+        self.tricks.step(self.step_dt)
+        self.last_actions = self.actions.clone()
+        self.actions = actions.clamp(-3.0, 3.0)
+        q_ref, _, _ = self.tricks.reference()
+        self.target = self.home + q_ref + self.cfg.action_scale * self.actions
+
+    def _get_observations(self):
+        d = self.robot.data; n = self.num_envs
+        q_rel = d.joint_pos[:, self.j] - self.home; qd = d.joint_vel[:, self.j]
+        z3, z4, z6 = (torch.zeros(n, k, device=self.device) for k in (3, 4, 6))
+        extra = self.tricks.obs(self.step_dt)
+        actor = torch.cat([self.actor_obs(d.root_ang_vel_b, d.projected_gravity_b, q_rel, qd, self.actions, z3, z4, z6), extra], -1)
+        h, _ = self._feet(); in_c, air, _, forces = self._contacts(h)
+        _, _, z_ref = self.tricks.reference()
+        critic = torch.cat([d.root_ang_vel_b, d.projected_gravity_b, q_rel, qd, self.actions, z3, z4, z6, d.root_lin_vel_b,
+                            h, air, in_c.float(), forces.reshape(-1, 6), extra, (self.z_stand + z_ref)[:, None]], -1)
+        return {"policy": actor, "critic": critic}
+
+    def _get_rewards(self):
+        c, d = self.cfg.trick, self.robot.data
+        q_rel = d.joint_pos[:, self.j] - self.home; qd = d.joint_vel[:, self.j]
+        q_ref, qd_ref, z_ref = self.tricks.reference()
+        h, fvel = self._feet(); in_c, _, _, _ = self._contacts(h)
+        z = d.root_pos_w[:, 2] - self.terrain.env_origins[:, 2]
+        terms = {
+            "joint": (c.w_joint, tt.joint_tracking(q_rel, q_ref, c.sigma2_joint)),
+            "joint_vel": (c.w_joint_vel, tt.joint_vel_tracking(qd, qd_ref, c.sigma2_joint_vel)),
+            "height": (c.w_height, tt.height_tracking(z, self.z_stand + z_ref, c.sigma2_height)),
+            "upright": (c.w_upright, vt.upright(d.projected_gravity_b, c.std2_upright)),
+            "feet": (c.w_feet, tt.feet_planted(in_c)),
+            "still": (c.w_still, tt.stay_put(d.root_lin_vel_w, d.root_ang_vel_w, c.sigma2_still)),
+            "slip": (c.w_slip, tt.foot_slip(in_c, fvel[..., :2])),
+            "action_rate": (c.w_action_rate, vt.action_rate_l2(self.actions, self.last_actions)),
+            "dof_limits": (c.w_dof_limits, vt.joint_pos_limits(d.joint_pos[:, self.j], self.q_lo, self.q_hi)),
+        }
+        r = torch.zeros(self.num_envs, device=self.device)
+        for k, (w, v) in terms.items():
+            if w: r = r + w * v * self.step_dt; self.terms[k] = float(v.mean())
+        return r
+
+    def log_metrics(self):
+        m = {"iter_curr": self.it}
+        m.update({k: self.terms[k] for k in ("joint", "height", "upright", "feet", "still") if k in self.terms})
+        return m
+
+    def _reset_idx(self, env_ids):
+        super()._reset_idx(env_ids)
+        ids = self.robot._ALL_INDICES if env_ids is None else env_ids
+        self.tricks.reset(torch.as_tensor(ids, device=self.device))

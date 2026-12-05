@@ -8,7 +8,7 @@ from .ppo import ActorCritic, Normalizer, Policy, PPOCfg, ppo_update, gae
 
 
 def train(env, obs_dim, act_dim, root, run, iters=1000, horizon=24, lr=None, seed=0, resume=False,
-          save_every=25, log_every=10, hooks=None, max_minutes=0, critic_dim=None, ppo: PPOCfg | None = None, smooth=1):
+          save_every=25, log_every=10, hooks=None, max_minutes=0, critic_dim=None, ppo: PPOCfg | None = None, smooth=1, deploy_as="policy.pt"):
     """smooth=N: pick best.pt by the mean of the last N finished-episode returns (1 = single iteration, the old behaviour).
     Returns best mean episode return. Writes <root>/logs/<run>/{state,best}.pt and <root>/policies/policy.pt."""
     cfg = ppo or PPOCfg()
@@ -118,7 +118,7 @@ def train(env, obs_dim, act_dim, root, run, iters=1000, horizon=24, lr=None, see
     if os.path.exists(best_path): load(best_path, with_opt=False)
     sd = Policy(net, norm).cpu().state_dict()
     torch.save(sd, os.path.join(root, "policies", f"{run}.pt"))
-    if not run.endswith("_quick"):     # a quick sanity run never replaces the deployable policy
-        torch.save(sd, os.path.join(root, "policies", "policy.pt"))
+    if deploy_as and not run.endswith("_quick"):   # a quick sanity run never replaces the deployable policy
+        torch.save(sd, os.path.join(root, "policies", deploy_as))   # deploy_as=None: only policies/<run>.pt
     print("done; best ep_ret", best, flush=True)
     return best

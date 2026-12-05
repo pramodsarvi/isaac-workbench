@@ -12,7 +12,11 @@ from vla_cmd.kinsim import KinSim  # noqa: E402
 def test_spec_ranges_and_layout():
     assert SPEC.name == "microduck" and SPEC.to_env_cmd([0.1, 0.0, 0.2]).shape == (3,)
     assert SPEC.holonomic is True
-    assert "torch" not in sys.modules
+    # the VLA glue must not pull in torch; check in a fresh interpreter (other test files import torch first)
+    import subprocess
+    code = ("import sys; sys.path[:0] = [%r, %r]; import microduck.vla, vla_cmd.rollout, vla_cmd.kinsim; "
+            "print('torch' in sys.modules)" % (os.path.join(ROOT, "src"), os.path.join(ROOT, "..", "common")))
+    assert subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True).stdout.strip() == "False"
 
 
 def test_all_vla_scripts_compile():

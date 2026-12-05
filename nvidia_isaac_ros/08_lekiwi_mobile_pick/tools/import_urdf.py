@@ -54,20 +54,27 @@ stage.GetRootLayer().Save()
 # Collider fix from 07: the converter writes convexHull regardless of collision_type. Gripper jaws need decomposition.
 # The omni wheels are a single rigid mesh (no free rollers), so their colliders matter only in --base-mode wheels;
 # see HANDOFF.md.
+# 2026-12-05: NOT the three omni-wheel meshes (15.7 MB STL, ~300k triangles each): decomposing them kept PhysX
+# cooking for > 10 min at sim start on the GPU box; they keep convexHull (fine for a wheel without rollers).
 inst = Sdf.Layer.FindOrOpen(os.path.join(os.path.dirname(usd_file), "payloads", "instances.usda"))
-n = 0
+n, kept = 0, 0
 if inst is not None:
     for spec in list(inst.rootPrims):
-        stack = [spec]
+        stack = [(spec, False)]
         while stack:
-            p = stack.pop()
-            stack.extend(p.nameChildren)
+            p, wheel = stack.pop()
+            wheel = wheel or "OmniDirectionalWheel" in p.name
+            stack.extend((c, wheel) for c in p.nameChildren)
             a = p.attributes.get("physics:approximation")
             if a is not None:
-                a.default = "convexDecomposition"
-                n += 1
+                if wheel:
+                    a.default = "convexHull"
+                    kept += 1
+                else:
+                    a.default = "convexDecomposition"
+                    n += 1
     inst.Save()
-print("colliders switched to convexDecomposition:", n)
+print("colliders switched to convexDecomposition:", n, "| wheel colliders kept convexHull:", kept)
 
 # Wheel joints -> velocity drives; arm joints keep position drives. Overrides go on the root layer (edit target).
 stage = Usd.Stage.Open(usd_file)

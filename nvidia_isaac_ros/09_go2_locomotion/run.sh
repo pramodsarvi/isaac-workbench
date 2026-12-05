@@ -3,7 +3,7 @@
 set -e
 source "$(dirname "$0")/../../env.sh"
 cd "$(dirname "$0")"
-if [[ " $* " != *" --headless "* ]] && command -v vglrun >/dev/null && [ -e /dev/dri/renderD128 ]; then
+if [[ " $* " != *" --headless "* ]] && command -v vglrun >/dev/null && ls /dev/dri/renderD* >/dev/null 2>&1; then
   exec vglrun -d egl0 python scripts/run_sim.py "$@"
 fi
 exec python scripts/run_sim.py "$@"

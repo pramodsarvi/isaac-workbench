@@ -5,7 +5,8 @@ stage or change of direction, and keep "Current process" up to date. Gotchas and
 Workbench-wide decisions: [../../HISTORY.md](../../HISTORY.md).
 
 ## Current process
-**2026-12-05:** stage 1 done on a Mac (CPU tests 6/6). Next: stage 2 on the GPU box (HANDOFF).
+**2026-12-05:** stage 1 done on a Mac and re-verified on the GPU box (CPU tests 6/6, smoke 19/20). Stage 2 (real model) is blocked
+only on an OK to download 5.29 GB of ungated weights (HANDOFF UPDATE has the commands).
 
 ## Decisions
 - **2026-12-05 Standalone project, not part of 06_nova_carter.** First version was wired into 06 and pushed (d603500); the user
@@ -17,7 +18,14 @@ Workbench-wide decisions: [../../HISTORY.md](../../HISTORY.md).
 - **2026-12-05 Pure pursuit on the waypoints, replanning every 10 Hz step.** Simplest controller that uses the plan;
   latency unmeasured, may force a lower replan rate.
 
+- **2026-12-05 Do not download the weights without an explicit OK.** 5.29 GB exceeds the bring-up session's 5 GB limit, although
+  the repo is ungated; the exact commands are in HANDOFF.
+
 ## Timeline
+- **2026-12-05 (GPU box)** CPU tests 6/6 (scratch venv, `-p no:launch_testing -p no:launch_ros` because ROS Humble's pytest plugins
+  are on PYTHONPATH); integration smoke 19/20 success + 1 wrong_box, same as the Mac. `run.sh` fixed (env.sh path `../../`, vglrun
+  gate on any `/dev/dri/renderD*`). Weights checked via the HF API: not gated, 5.29 GB at the pinned revision; **not downloaded**
+  (session cap 5 GB). Real model, GPU, Isaac Sim: still not run.
 - **2026-12-05** Scaffolded; adapter, server, setup script, fake sim, tests. Integration smoke (fake model through the real HTTP
   server into the fake sim): 19/20 seeded eval layouts success, 1 wrong_box. Real model, GPU, Isaac Sim: not run.
 

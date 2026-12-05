@@ -40,14 +40,14 @@ def test_expert_reaches_grasp_and_bowl_on_many_layouts():
         assert (traj >= lo - 1e-6).all() and (traj <= hi + 1e-6).all()
         steps = np.abs(np.diff(np.vstack([C.REST, traj]), axis=0)).max(0)
         assert (steps[:5] < MAX_STEP).all(), f"ep {ep}: joint jump {np.degrees(steps).round(1)} deg/step"
-        tips = np.array([K.fk(q[:5])[:3, 3] for q in traj])
+        tips = np.array([E.jaw_centre(q[:5]) for q in traj])   # where the held cube's centre is
         closing = np.where(np.diff((traj[:, 5] < 0).astype(int)) == 1)[0]
         g = tips[closing[0]] if len(closing) else tips[np.argmin(tips[:, 2])]
         grasp_err = np.linalg.norm(g[:2] - p)
         release = tips[np.where(np.diff((traj[:, 5] > 0.5).astype(int)) == 1)[0][-1]]
         bowl_err = np.linalg.norm(release[:2] - L["bowl"])
         # carry: from the end of the lift (first step at lift height after closing) to the release, the held cube
-        # (tool point ~ cube centre) must clear the other cubes (3 cm) and the bowl wall (3 cm): >= 5 cm
+        # (jaw centre = cube centre) must clear the other cubes (3 cm) and the bowl wall (3 cm): >= 5 cm
         rel_i = np.where(np.diff((traj[:, 5] > 0.5).astype(int)) == 1)[0][-1]
         after = np.arange(len(traj)) > closing[0]
         lifted = np.where(after & (tips[:, 2] >= E.GRASP_Z + E.LIFT - 2e-3))[0]
