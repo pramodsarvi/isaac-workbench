@@ -18,6 +18,16 @@ python scripts/play.py --headless --cmd 0.2 0 0.065 --export
 python scripts/run_policy.py --ros2           # plain Isaac Sim, /cmd_vel in, /joint_states + /tf out
 ```
 
+## Roaming demo: balance, drive, avoid obstacles (works now, no Isaac Lab)
+```bash
+source ../../env.sh
+DISPLAY=:1 vglrun -d egl0 python scripts/roam.py               # GUI on the VNC desktop (web port 6901)
+python scripts/roam.py --headless --seconds 120 --test          # scripted leg-height changes + pushes; prints RESULT
+```
+Self-balancing (classical PD on wheel torque), waypoint roaming through an arena with box obstacles, obstacle avoidance from
+31 PhysX raycasts (drawn in the GUI: green free, red hit), leg height 45-85 mm, push recovery.
+Keys: TAB auto/manual, WASD/arrows drive (the sensor still stops forward motion into obstacles), R/F legs up/down, P push, SPACE stop.
+
 ## How the four-bar is modelled
 `src/navbot_en01/kinematics.py` holds the pivot positions measured from the STEP file (servo S, knee K, rod pivots P and B,
 wheel axle W; lengths: thigh 52.0, coupler 12.1, rod 52.1 mm). Hip angle -> loop closure -> calf angle -> wheel position.
@@ -44,7 +54,8 @@ only the wheels and a body box collide. +X is taken as forward (knees forward): 
 ## Stages
 - [x] 1. CAD -> URDF/meshes, four-bar kinematics, CPU checks (done on Mac)
 - [ ] 2. USD import with closed loop opens and the sweep (`./run.sh`) matches `kinematics.py` (GPU)
-- [ ] 3. Robot stands/balances with a simple PD, then PPO training converges (GPU)
+- [x] 3a. Balances, drives, roams and avoids obstacles with a classical PD + raycast planner (`scripts/roam.py`, 2026-12-05)
+- [ ] 3b. PPO training converges (GPU)
 - [ ] 4. Policy in plain Isaac Sim + ROS 2 `/cmd_vel`
 
 ## Language-commanded VLA (unrun in Isaac)

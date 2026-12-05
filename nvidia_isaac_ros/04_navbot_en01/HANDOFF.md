@@ -1,6 +1,15 @@
 # HANDOFF: navbot_en01
 
-State on 2026-12-02. Read `HISTORY.md` (decisions, timeline) and `README.md` too.
+State on 2026-12-05. Read `HISTORY.md` (decisions, timeline) and `README.md` too.
+
+## UPDATE 2026-12-05 (RTX 6000 Ada box, 48 GB, shared): roaming demo works
+`DISPLAY=:1 vglrun -d egl0 python scripts/roam.py` (GUI) or `python scripts/roam.py --headless --seconds 120 --test`.
+Balance + waypoint roaming + raycast obstacle avoidance + leg height + pushes + keyboard. Headless test: 7/7 goals, 0 falls,
+min clearance 3.5 cm. Assets had to be rebuilt on this box (`.venv-cad`, `build_model.py`, `import_urdf.py`).
+Gotchas: never `world.step(render=True)` inside a 200 Hz controller loop (it runs 4 physics steps; `drive_pd.py` GUI still does
+this and wobbles). The GPU is shared: a vLLM job once took 47.6/48 GB and the GUI crashed with ERROR_OUT_OF_DEVICE_MEMORY;
+check `nvidia-smi` first. Next: wall-following/recovery for dead ends (none in this arena), fix `drive_pd.py` GUI stepping,
+Isaac Lab for the learned policies.
 
 ## UPDATE 2026-12-02: training is one command (read ../TRAINING_PLAN.md)
 `cd nvidia_isaac_ros && common/run_training.sh navbot --quick`, then without `--quick`. Not yet run on a GPU: expect to fix Isaac Lab

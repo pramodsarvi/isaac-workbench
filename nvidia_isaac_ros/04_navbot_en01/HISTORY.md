@@ -4,13 +4,21 @@ Decisions (with reasons), timeline and current process for this project. Add a d
 stage or change of direction, and keep "Current process" up to date. Gotchas and resume commands: `HANDOFF.md`.
 Workbench-wide decisions: [../HISTORY.md](../HISTORY.md).
 
-## Current process (as of 2026-12-02)
+## Current process (as of 2026-12-05)
+**Roaming demo works in plain Isaac Sim (RTX 6000 Ada box):** `scripts/roam.py` balances with the classical PD law, drives to
+waypoints around an arena and avoids box obstacles using 31 PhysX raycasts, changes leg height (45-85 mm), recovers from pushes,
+and has GUI keyboard control. Headless 120 s `--test` run: 7/7 goals, 0 falls, min clearance 3.5 cm, 16.1 m, mean |pitch| 6.8 deg.
+Isaac Lab is still not installed on this box, so the learned policies in `policies/` are not played here.
+
+Earlier state (2026-12-02):
 Stage 2 done on the A100 box: **URDF imports into Isaac Sim, the four-bar loop closes (0.0000 mm attachment mismatch) and the
 leg sweep matches the kinematics in PhysX (knee within ~1 deg over the whole hip range).** Not yet done: Isaac Lab is not
 installed here (`./setup_lab.sh`), so `lab_env.py` and training are unrun; `run_policy.py` (ROS 2) is unrun.
 Next: `./setup_lab.sh`, then `./train.sh`, fixing Isaac Lab API calls in `lab_env.py` (written from memory), see HANDOFF.md.
 
 ## Decisions
+- **2026-12-05 Obstacle avoidance on top of the classical balance controller, not the learned policy**, because Isaac Lab is not installed on this box and the user asked to see the robot balance, roam and avoid obstacles now. Sensor = horizontal PhysX raycasts (yaw only, so the ground is never seen); planner = pick the free corridor heading closest to the goal (VFH-like), slow near obstacles, turn in place when boxed in. Obstacle geometry is used only for the clearance metric, never by the planner.
+- **2026-12-05 Step physics once per controller update in the GUI too** (`world.step(render=False)` + `world.render()` every 4th step). `drive_pd.py`'s GUI path calls `world.step(render=True)`, which runs 4 physics steps per controller update (render dt 1/50, physics 1/200): the robot oscillated +-20 deg and wandered in the GUI while the same command was smooth headless. `drive_pd.py` itself is not fixed yet.
 - **2026-12-02 Try a classical PD balance controller before RL** because Isaac Lab is not installed. Training postponed by the user, so this stays experimental.
 - **2026-12-02 Select the `Physics` variant = physx in every importer script, and clear the previous generated USD before importing.** The Isaac Sim 6.1 URDF importer leaves it unselected (no physics) and never overwrites (writes `_1`, `_2` dirs), which moved the output path.
 - **2026-12-02 `run_sim.py --headless` defaults to 1200 steps** (it looped forever and hung a shell).
@@ -20,6 +28,7 @@ Next: `./setup_lab.sh`, then `./train.sh`, fixing Isaac Lab API calls in `lab_en
 - **Earlier (Mac, no GPU):** model rebuilt from upstream CAD (unlicensed, so `assets/model` and `assets/usd` are git-ignored); four-bar linkage modelled from CAD pivots; PPO core smoke-tested in micro_duck.
 
 ## Timeline
+- **2026-12-05** New box (RTX 6000 Ada 48 GB, shared). Rebuilt `.venv-cad`, model, USD; sweep matches kinematics again. Turning verified (`drive_pd.py --cmd 0.1 0.8`: circles, upright). New `scripts/roam.py` (balance + waypoints + raycast obstacle avoidance + leg height + pushes + keyboard): headless `--test` 120 s: 7/7 goals, 0 falls, min clearance 3.5 cm; also runs in the GUI. `run.sh` fixed (sourced `../env.sh`, which does not exist; render-device check hard-coded `renderD128`, this box has `renderD135`).
 - **2026-12-02** Classical balance controller `scripts/drive_pd.py` written and its 45-set gain search run: positive speed feedback (Kv +0.05..+0.15) holds ~6 deg lean with 0.2-2.5 m drift in 6 s; Kv <= 0 lies tilted and slides. Not yet standing still or driving; Isaac Lab training postponed by the user.
 - **2026-12-02** Import fixed and verified: `import_urdf.py` now selects the `Physics` variant (PhysX) and clears its previous output; 9 bodies, 8 joints, loops OK. Output path is `assets/usd/navbot_en01/navbot_en01/navbot_en01.usda` (scripts updated). `./run.sh --headless` sweep: knee within ~1 deg of `kinematics.fk` (e.g. hip -39.2 -> knee 84.1, expected 83.5).
 - **2026-12-02** `build_model.py` ran on the A100 box: 74 parts, 0.350 kg, hip limits -41.2..10 deg. `check_model.py`: loop-closure error 0.002 um over the hip range.
