@@ -20,6 +20,7 @@ Model fetched and checked in MuJoCo on the Mac. Isaac Sim import, stand check an
 - **2026-12-02 Isaac Lab env mirrors upstream physics where PhysX allows:** REAL implicit PD + metal-gear caps, per-env 3-6 physics-step target delay ring buffer, flat ground, foot height from ankle body + fixed site offset, angular momentum from link masses (no link inertia), self-collision term dropped (only feet collide). Contact sensor with a foot-height fallback.
 
 ## Timeline
+- **2026-12-05** First run in Isaac Sim (RTX 6000 Ada box): `./prepare.sh` passed end to end. Model fetched at the pinned commit, MuJoCo check OK, MJCF import OK (15 bodies, all actuated joints, 0.7372 kg = reference, foot/IMU sites found), 10 s stand with demo gains: trunk z 0.116 m vs MuJoCo 0.116, upright 1.000 (STAND OK). Also shown in the GUI. Walking RL still untrained (Isaac Lab not installed here).
 - **2026-12-02** Scaffolded; fetch + MuJoCo check pass on the Mac (0.737 kg, trunk 0.116 m, 14 actuators, demo stand survives 0.15 m/s push). Importer, stand check, ROS 2 bridge written.
 
 ## Known limits and open questions

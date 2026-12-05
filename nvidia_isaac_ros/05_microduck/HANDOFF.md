@@ -1,6 +1,9 @@
 # HANDOFF: microduck
 
-State on 2026-12-02. Read `HISTORY.md` and `README.md` too.
+State on 2026-12-05. Read `HISTORY.md` and `README.md` too.
+
+## UPDATE 2026-12-05: import and stand verified in Isaac Sim
+`./prepare.sh` ran end to end on the RTX 6000 Ada box: import OK (15 bodies, mass 0.7372 kg = MuJoCo), stand 10 s matches MuJoCo (trunk z 0.116 m). Next steps 1-2 below are done; continue at step 3 (ROS 2) or 4 (walking RL, needs Isaac Lab). `run.sh` still sources `../env.sh` (broken path); use `source ../../env.sh && python scripts/run_sim.py` until fixed.
 
 ## Where it stands
 - Done on the Mac (no GPU): model fetched (pinned `e3b30dd`), MuJoCo check passes, gains derived from upstream's BAM model.
