@@ -39,6 +39,7 @@ python3 -m venv .venv && .venv/bin/pip install -r requirements.txt   # numpy sci
 .venv/bin/python -m pytest -q tests                                  # 125 tests with cv2 (+1 optional OWLv2), ~40 s
 ./run.sh                                     # = ./run.sh --backend mock; open http://127.0.0.1:8790
 ./run.sh --fast --objects 5 --seed 3         # no real-time pacing, 5 random objects
+python scripts/chat_sim.py --fast              # type instructions in the terminal (or `echo "..." > logs/chat.fifo`): instruction | status | reset | stop | estop | unlatch | help | quit; any backend/world option works (= run_app.py --chat)
 ./run.sh --world camera --fast                # camera pipeline: rendered table camera + colour detector, verified picks
 ./run.sh --layout kit --fast                  # kitting demo: type "build repair kit A", then "check kit"
 ```

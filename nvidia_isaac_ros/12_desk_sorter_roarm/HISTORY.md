@@ -24,6 +24,14 @@ finished stage or change of direction, and keep "Current process" up to date. Go
      robot-built kit trials (`eval/PROTOCOL.md` "Kitting & QC trials").
 
 ## Decisions
+- **2026-12-06: interactive chat entry point.** `scripts/chat_sim.py` (= `run_app.py --chat`) reads typed lines from stdin and
+  `logs/chat.fifo` (same pattern as 07's `chat_sim.py`) and feeds them to the existing `SorterApp.submit` planner, so
+  clarifications, kits and the e-stop latch behave as in the web UI. Parsing/dispatch is `src/desk_sorter/app/chat.py`
+  (`parse_line`, `LineQueue`, `ChatSession`); the backend is whatever `--backend/--world` selects (mock needs no Isaac and no
+  hardware). Commands: instruction | status | reset | stop | estop | unlatch | help | quit. Implemented as a flag on run_app
+  rather than a second copy of its setup, with a thin `chat_sim.py` wrapper. Verified on CPU only: `tests/test_chat.py`
+  (19 tests) and one piped stdin run on the mock backend (lemon -> bin 2 success). Not run: `--backend sim` (the chat tick is
+  in the Isaac main loop, `sim.reset_objects` for `reset`), real arm, camera world with chat.
 - **2026-12-04 Reuse 02 by import, not copy.** `desk_sorter/paths.py` puts `../02_roarm_m2s_pick/src` on `sys.path`.
   One copy of the kinematics, catalog, expert and sim env means sim fixes reach the app automatically. Rejected:
   vendoring 02 (the copies would drift).
@@ -190,3 +198,6 @@ finished stage or change of direction, and keep "Current process" up to date. Go
   grasp physics.
 - The voice path is untested. Browser audio (webm) needs ffmpeg for faster-whisper.
 - `SimRobot` maps one command to one 15 Hz control step. It has not been checked against the PD drive's lag in Isaac.
+
+## 2026-12-06 chat_sim.py --backend sim first real run
+Ran `chat_sim.py --backend sim --headless` under flock on the A100: startup OK, status/instruction/stop/reset/quit all worked, lemon -> bin 2 success in 73 s, plum success, web UI + /status reachable by curl. No bugs found, no code changed. Observation: `status` sent during a pick was answered only after the pick finished (picks block the main loop in sim). estop/unlatch, GUI mode and VLA policy not exercised.

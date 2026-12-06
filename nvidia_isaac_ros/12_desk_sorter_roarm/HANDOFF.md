@@ -23,7 +23,9 @@ CPU has been run. Everything else is written but has never run.
 | Kit QC: slot ROI, per-slot judging, JSON/MD/PNG report, history, UI card + downloads | **verified on CPU with rendered images only** (correct kit passes; swapped / missing / wrong / extra / unused-slot / same-colour wrong parts fail on the right slot; white objects = uncheckable) | `tests/test_kitting.py`; UI script run in node with a stub DOM against captured `/kit/status` (shortage prompt + done) |
 | OWLv2 detector | one real inference on the Mac CPU: **2.3-2.8 s** per 960x960 image (1-15 names, `owlv2-base-patch16-ensemble`, transformers 5.26, torch CPU); blue/red cube found within 3 mm; a flat yellow banana render was **not** found; grey bins scored 0.43-0.48 as "blue cube" | `DESK_SORTER_OWLV2=1 pytest -k owlv2` |
 
-CPU tests: `python -m pytest -q tests`. **125 passed, 1 skipped** in ~40 s (Python 3.12 venv with cv2, torch and
+| Chat entry point `scripts/chat_sim.py` (stdin + `logs/chat.fifo`; instruction/status/reset/stop/estop/unlatch/help/quit) | **verified on CPU, mock backend only**; `--backend sim --headless` RAN 2026-12-06 (see HISTORY; no code changes needed); real arm and `--world camera` with chat never run | `tests/test_chat.py`; piped stdin run 2026-12-06 |
+
+CPU tests: `python -m pytest -q tests`. 2026-12-06: **144 passed, 1 skipped** (was 125 + 1; +19 chat tests, rest unchanged). Earlier note: **125 passed, 1 skipped** in ~40 s (Python 3.12 venv with cv2, torch and
 transformers). In a plain requirements.txt venv without cv2: **86 passed, 10 skipped** (the vision module and
 cv2-dependent kitting tests skip, and kit QC falls back to ground truth). They need numpy, scipy, pyyaml, usd-core
 and opencv-contrib-python-headless (vision tests skip without cv2.aruco). The
@@ -185,3 +187,7 @@ z > 0.12 as "held".
   `cv2.aruco`; uninstall the other one. Images are RGB everywhere in `desk_sorter.vision` (convert at the edges).
 - transformers >= 4.47 renamed OWLv2 post-processing to `post_process_grounded_object_detection`; detect.py tries both.
 - `logs/runs/*_mock.jsonl` is git-ignored. Real-arm run logs are not: commit them with the trials.
+
+
+## 2026-12-06 chat with --backend sim (actually run)
+`flock ... python scripts/chat_sim.py --backend sim --headless` (env.sh sourced, stdin /dev/null, FIFO input): sim started, `status`, 'put the lemon in bin 2' -> planned (rules) and executed, `[chat] lemon: success` (73 s wall, 1 attempt); 2-pick instruction + `stop` dropped the 2nd pick (the running one finished: success); `reset` gave a new scene; `quit` shut Isaac down cleanly. `curl :8790/` returned the HTML, `/status` JSON. Not run: `estop`/`unlatch` in sim, GUI (non-headless), `--policy vla`, camera world. Caveat: in sim a pick blocks the main loop, so lines sent during a pick (incl. `status`) were answered only after it finished; `stop` sent 5 s into a pick was still honoured for the queued 2nd pick (the 'stop' reply appeared, 1 dropped).
