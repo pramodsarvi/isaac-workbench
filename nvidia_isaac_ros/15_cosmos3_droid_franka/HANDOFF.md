@@ -1,12 +1,13 @@
 # HANDOFF: cosmos3_droid_franka
 
-State on 2026-12-06 (VLM layer added). Read `HISTORY.md` (decisions, timeline) and `README.md` too. Update this before you stop.
+State on 2026-12-06 (VLM layer + chat entry point added). Read `HISTORY.md` (decisions, timeline) and `README.md` too. Update this before you stop.
 
 ## Where it stands
 | Stage | Status | Evidence |
 |---|---|---|
 | 1. Contract + adapter + bridge + fake sim | done | `python -m pytest tests` 12/12 (Mac); stand-in 20/20 eval seeds |
 | 1b. VLM planner + checker | done (CPU only) | tests 23/23; QwenVLM never loaded |
+| 1c. Interactive `scripts/chat_sim.py` | done (fake sim, CPU only) | tests 27/27; piped-stdin demo ran; no Isaac/GPU/Qwen |
 | 2. Real model on GPU | not run | |
 | 3. Isaac Sim scene | not started | |
 
@@ -15,6 +16,7 @@ State on 2026-12-06 (VLM layer added). Read `HISTORY.md` (decisions, timeline) a
 python -m pytest tests                                   # CPU (needs numpy, pillow, pytest)
 python src/cosmos3_droid_franka/server.py --backend scripted
 python scripts/eval_fake.py
+python scripts/chat_sim.py          # type tasks; FakeVLM + scripted policy; --url / --vlm qwen are unrun
 ```
 
 ## Next steps, in order
@@ -28,6 +30,9 @@ python scripts/eval_fake.py
 
 5. In `.venv-models`: `QwenVLM()` on one real exterior image; check the planner JSON and whether the checker separates held from hovering
    (log `sim` vs `vlm_says_ok`). Download `Qwen/Qwen2.5-VL-7B-Instruct` with the user's own HF login if needed.
+
+6. Isaac scene (step 4) should plug into `chat.Session` (it owns a `FakeFranka`; swap for the Isaac env with the same observe/step/status/
+   set_target/deliver/release interface) and step the sim in the idle branch of `scripts/chat_sim.py`; `--backend isaac` currently exits.
 
 ## Gotchas (do not re-learn)
 - The cookbook URL under NVIDIA/cosmos `cookbooks/cosmos3/generator/action/` returned 404; use the cosmos-framework docs

@@ -135,3 +135,82 @@ def test_lying_checker_never_delivers_and_stops_after_retry(client):
 def test_garbage_planner_runs_nothing(client):
     r = run_task(client.act, FakeVLM(mode="garbage"), "tidy up", C.EVAL_SEED_MIN, client.reset)
     assert r["plan"] == [] and r["log"] == [] and len(r["remaining"]) == 3
+
+
+# ---- interactive chat session ----
+import io  # noqa: E402
+import os  # noqa: E402
+import time  # noqa: E402
+
+from cosmos3_droid_franka.chat import Inbox, Session  # noqa: E402
+
+
+def _session(mode="ok", **kw):
+    msgs, holder = [], []
+    s = Session(scripted_predict, FakeVLM(lambda: holder[0].env, mode=mode), seed=C.EVAL_SEED_MIN, say=msgs.append, **kw)
+    holder.append(s)
+    return s, msgs
+
+
+def _run(s, limit=5000):
+    for _ in range(limit):
+        if not s.tick():
+            return
+    raise AssertionError("task did not finish")
+
+
+def test_chat_runs_two_step_instruction_and_keeps_scene():
+    s, msgs = _session()
+    assert s.handle("pick up the red cube then the blue cube") is None and s.busy
+    _run(s)
+    assert not s.busy and sorted(s.env.cubes) == ["green"]
+    assert any("plan: red -> blue" in m for m in msgs) and "delivered: ['red', 'blue']" in msgs[-1]
+    s.handle("pick up the green cube")                      # same scene continues
+    _run(s)
+    assert s.env.cubes == {}
+
+
+def test_chat_commands_busy_stop_reset_quit_and_bad_input():
+    s, msgs = _session()
+    assert s.handle("") is None and s.handle("help") is None and "reset" in msgs[-1]
+    s.handle("pick up the red cube")
+    s.handle("pick up the blue cube")
+    assert msgs[-1] == "busy; 'stop' first"
+    s.tick(); s.tick()
+    s.handle("stop")
+    assert not s.busy and s.tick() is False and s.env.held is None
+    s.handle("reset")
+    assert len(s.env.cubes) == 3 and s.seed == C.EVAL_SEED_MIN + 1
+    s.handle("tidy up")                                     # no colour: planner yields nothing, nothing runs
+    _run(s)
+    assert any("no valid steps" in m for m in msgs) and len(s.env.cubes) == 3
+    assert s.handle("QUIT") == "quit"
+
+
+def test_chat_garbage_planner_and_lying_checker():
+    s, msgs = _session("garbage")
+    s.handle("pick up the red cube")
+    _run(s)
+    assert len(s.env.cubes) == 3
+    s, msgs = _session("lie")
+    s.handle("pick up the red cube")
+    _run(s)
+    assert len(s.env.cubes) == 3 and "delivered: nothing" in msgs[-1]
+
+
+def test_inbox_stdin_and_fifo(tmp_path):
+    fifo = str(tmp_path / "logs" / "chat.fifo")
+    ib = Inbox(fifo, io.StringIO("hello\nworld\n"))
+    for _ in range(100):
+        if os.path.exists(fifo):
+            break
+        time.sleep(0.02)
+    with open(fifo, "w") as f:
+        f.write("from fifo\n")
+    got = []
+    for _ in range(100):
+        got += list(ib.drain())
+        if len(got) >= 3:
+            break
+        time.sleep(0.02)
+    assert sorted(got) == ["from fifo", "hello", "world"]

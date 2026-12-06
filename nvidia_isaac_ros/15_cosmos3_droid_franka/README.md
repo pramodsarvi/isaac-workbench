@@ -6,10 +6,12 @@ wrist + two exterior RGB cameras, 8D joint-position actions in 32-step chunks at
 
 ## Run (CPU, no model)
 ```bash
-python -m pytest tests                                   # 23 tests
+python -m pytest tests                                   # 27 tests
 python src/cosmos3_droid_franka/server.py &              # scripted stand-in on :8774
 python scripts/eval_fake.py                              # seeded episodes in the fake sim
+python scripts/chat_sim.py                               # type a task (also: echo "..." > logs/chat.fifo); FakeVLM, fake sim
 ```
+Commands: instruction | reset | stop | help | quit. `--vlm qwen` and `--url` (real policy server) are unrun; `--backend isaac` is not built.
 Real model: see [HANDOFF.md](HANDOFF.md) (needs a GPU box and `cosmos_backend.py`, which is unwritten).
 
 ## Layout

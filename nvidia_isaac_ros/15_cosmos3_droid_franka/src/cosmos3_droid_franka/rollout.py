@@ -53,14 +53,15 @@ def scripted_predict(images, state, task):
     return np.hstack([path, np.full((C.CHUNK, 1), grip)])
 
 
-def run_task(act, vlm, request, seed, reset=lambda: None, retries=1, n_execute=C.N_EXECUTE):
-    """Multi-step task with a VLM planner and checker. The scene image for the planner/checker is exterior_1.
-    Per step records the sim's own status (truth) next to the checker's verdict, so checker accuracy is measurable.
+def iter_task(env, act, vlm, request, reset=lambda: None, retries=1, n_execute=C.N_EXECUTE):
+    """Generator behind run_task: runs the multi-step task on `env` and yields after every policy chunk so an interactive caller
+    can stay responsive. Events: {"event": "plan", "plan": [colour]} | {"event": "chunk", "colour", "attempt"} |
+    {"event": "verdict", **log_entry} | {"event": "done", **result}. The scene image for planner/checker is exterior_1.
+    Per step the log holds the sim's own status (truth) next to the checker's verdict, so checker accuracy is measurable.
     A step passes only if the VLM checker says yes; then the harness delivers the cube (fake_sim.deliver)."""
     from cosmos3_droid_franka import checker, planner
-    layout = F.sample_layout(seed)
-    env = F.FakeFranka().reset(layout)
     steps = planner.plan(vlm, env.observe()["images"]["exterior_1_left"], request)
+    yield {"event": "plan", "plan": [c for c, _ in steps]}
     log = []
     for colour, task in steps:
         for attempt in range(retries + 1):
@@ -75,8 +76,10 @@ def run_task(act, vlm, request, seed, reset=lambda: None, retries=1, n_execute=C
                     env.step(a)
                     if env.status() != "running":
                         break
+                yield {"event": "chunk", "colour": colour, "attempt": attempt}
             verdict = checker.verify(vlm, env.observe()["images"]["exterior_1_left"], colour)
             log.append({"colour": colour, "attempt": attempt, "sim": env.status(), "vlm_says_ok": verdict, "queries": queries})
+            yield {"event": "verdict", **log[-1]}
             if verdict:
                 break
             env.release()                                            # drop the cube where it is, back to a known pose
@@ -84,4 +87,12 @@ def run_task(act, vlm, request, seed, reset=lambda: None, retries=1, n_execute=C
             break
         env.deliver()
     done = [l["colour"] for l in log if l["vlm_says_ok"]]
-    return {"plan": [c for c, _ in steps], "log": log, "delivered": done, "remaining": sorted(env.cubes)}
+    yield {"event": "done", "plan": [c for c, _ in steps], "log": log, "delivered": done, "remaining": sorted(env.cubes)}
+
+
+def run_task(act, vlm, request, seed, reset=lambda: None, retries=1, n_execute=C.N_EXECUTE):
+    """Blocking multi-step task in a fresh seeded fake scene (see iter_task)."""
+    env = F.FakeFranka().reset(F.sample_layout(seed))
+    for ev in iter_task(env, act, vlm, request, reset, retries, n_execute):
+        pass
+    return {k: v for k, v in ev.items() if k != "event"}

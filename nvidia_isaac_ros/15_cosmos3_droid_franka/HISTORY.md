@@ -39,3 +39,10 @@ Workbench-wide decisions: [../../HISTORY.md](../../HISTORY.md).
 - FakeVLM reads sim state: the VLM tests prove parsing, validation, retries and logging, not perception. QwenVLM has never been loaded;
   its prompts, the exterior_1 view as planner/checker input, and whether it can tell "held" from "hovering" are untested.
 - The LeRobot docs name different checkpoints (lerobot/Cosmos3-Nano) for DROID post-training than the serving one used here.
+
+- **2026-12-06** Interactive entry point `scripts/chat_sim.py` (fake sim only): stdin thread + `logs/chat.fifo` -> queue (pattern copied from
+  07_so101_vla), commands instruction | reset | stop | help | quit. Dispatch lives in `src/cosmos3_droid_franka/chat.py` (`Session`, `Inbox`).
+  Decision: `rollout.run_task` was refactored into a generator `iter_task` (yields per policy chunk) so the chat loop stays responsive and
+  reuses the exact planner -> policy -> checker -> retry logic; `run_task` is now a thin wrapper (its 3 tests unchanged). Typed text still goes
+  only through the planner's validation. `--backend isaac` exits with "not built". CPU tests 27/27 (4 new). QwenVLM, Cosmos, Isaac, GPU: unrun.
+  Note: run pytest with `PYTEST_DISABLE_PLUGIN_AUTOLOAD=1` if the shell has ROS sourced (its pytest plugins need yaml).
