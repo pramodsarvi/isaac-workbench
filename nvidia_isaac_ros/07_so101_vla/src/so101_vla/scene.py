@@ -11,7 +11,8 @@ import numpy as np
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 ROBOT = "/World/so101"
 FRONT_CAM = "/World/FrontCam"
-WRIST_CAM_NAME = "wrist_cam"           # USD camera created under the URDF's wrist_camera_link
+WRIST_CAM_FORWARD = 0.04              # m along the optical axis from the URDF camera link origin (see add_wrist_camera)
+WRIST_CAM_NAME = "wrist_cam"          # USD camera created under the URDF's wrist_camera_link
 CUBE = 0.03                             # m; SO-101 jaws open ~6 cm
 COLORS = {"red": (0.85, 0.08, 0.06), "green": (0.1, 0.7, 0.15), "blue": (0.08, 0.2, 0.9)}
 BOWL_R, BOWL_H, BOWL_WALLS = 0.055, 0.03, 16
@@ -137,7 +138,11 @@ def add_wrist_camera(stage):
     cam.CreateHorizontalApertureAttr(3.6)
     cam.CreateVerticalApertureAttr(2.7)
     cam.CreateClippingRangeAttr(Gf.Vec2f(0.005, 5.0))
-    UsdGeom.Xformable(cam).AddRotateXOp().Set(180.0)
+    xf = UsdGeom.Xformable(cam)
+    # The URDF link origin sits inside the camera mount mesh (renders pure black below ~2.5 cm); 4 cm forward along the
+    # optical axis clears it and shows both jaw tips (checked 2026-12-06 with a dz sweep, logs/wcam_fine.png).
+    xf.AddTranslateOp().Set(Gf.Vec3d(0, 0, WRIST_CAM_FORWARD))
+    xf.AddRotateXOp().Set(180.0)
     return path
 
 

@@ -10,7 +10,7 @@ from so101_vla import kinematics as K
 
 GRIPPER_OPEN = np.radians(60.0)      # URDF gripper range -10..100 deg
 GRIPPER_CLOSED = np.radians(-8.0)    # commanded past contact so the drive keeps squeezing
-GRASP_Z = 0.012                      # tool point height when closing (cube is 3 cm, centre at 1.5 cm)
+GRASP_Z = 0.010                      # tool point height when closing (cube is 3 cm, centre at 1.5 cm)
 ABOVE, LIFT, CARRY_Z = 0.07, 0.09, 0.11
 JAW_ROLL_OFFSET = 0.0                # wrist_roll that makes the jaws close across +-y of the tool; CHECK on GPU box
 TILTS = (np.pi / 2, np.radians(70), np.radians(55))  # try straight down first, tilt toward the robot if unreachable
@@ -18,7 +18,10 @@ TILTS = (np.pi / 2, np.radians(70), np.radians(55))  # try straight down first, 
 # on 2026-12-05); the moving jaw opens toward -x. Aiming the tool point at the cube centre landed the fixed jaw on the
 # cube top in PhysX (tool stuck at z 0.038, 0/1 grasps). The cube centre must sit half a cube (+1.5 mm clearance) along
 # -x: jaw_centre() is that point, and the plan aims it, not the tool point, at the cube and the bowl.
-JAW_CENTRE_X = -0.0165
+JAW_CENTRE_X = -0.026
+# 2026-12-06: -0.0165 stalled the descent at jaw z 41 mm (2/10 on training seeds): with the tool tilted ~20 deg (70 deg
+# fallback pitch) the fixed-jaw body (wrist_roll_follower mesh) lands on the cube's edge. Aiming the cube 26 mm from the
+# fixed jaw's inner face clears it (15/20 on seeds 0-19; -0.023: 14/20, -0.029: 13/20; moving jaw is open 60 deg).
 
 
 def _smooth(n):
