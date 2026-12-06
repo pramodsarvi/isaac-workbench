@@ -1,11 +1,12 @@
 # HANDOFF: cosmos3_droid_franka
 
-State on 2026-12-06. Read `HISTORY.md` (decisions, timeline) and `README.md` too. Update this before you stop.
+State on 2026-12-06 (VLM layer added). Read `HISTORY.md` (decisions, timeline) and `README.md` too. Update this before you stop.
 
 ## Where it stands
 | Stage | Status | Evidence |
 |---|---|---|
 | 1. Contract + adapter + bridge + fake sim | done | `python -m pytest tests` 12/12 (Mac); stand-in 20/20 eval seeds |
+| 1b. VLM planner + checker | done (CPU only) | tests 23/23; QwenVLM never loaded |
 | 2. Real model on GPU | not run | |
 | 3. Isaac Sim scene | not started | |
 
@@ -24,6 +25,9 @@ python scripts/eval_fake.py
    composition, state/prompt format, action dim for DROID). Note the 10D-Franka vs 8D-DROID question in HISTORY.
 3. `server.py --backend cosmos`, then `scripts/eval_fake.py`: only plumbing is checked there (the fake sim image is not DROID-like).
 4. Build the Isaac Sim scene in `scripts/run_sim.py` (Franka + Robotiq 2F-85 from the asset root, 3 cameras 360x640, 15 Hz).
+
+5. In `.venv-models`: `QwenVLM()` on one real exterior image; check the planner JSON and whether the checker separates held from hovering
+   (log `sim` vs `vlm_says_ok`). Download `Qwen/Qwen2.5-VL-7B-Instruct` with the user's own HF login if needed.
 
 ## Gotchas (do not re-learn)
 - The cookbook URL under NVIDIA/cosmos `cookbooks/cosmos3/generator/action/` returned 404; use the cosmos-framework docs

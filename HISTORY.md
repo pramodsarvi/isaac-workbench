@@ -16,7 +16,7 @@ gotchas live in each project's `HANDOFF.md`.
 | [09_go2_locomotion](nvidia_isaac_ros/09_go2_locomotion/HISTORY.md) | new 2026-12-03 | Unitree Go2 PPO walking on common/locorl; stage 1 written, CPU tests 19/19, unrun |
 | [10_crazyflie_swarm](nvidia_isaac_ros/10_crazyflie_swarm/HISTORY.md) | new 2026-12-03 | Crazyflie cascaded PID + formation swarm; CPU tests 32/32, unrun in Isaac |
 | [11_openarm_bimanual](nvidia_isaac_ros/11_openarm_bimanual/HISTORY.md) | new 2026-12-03 | OpenArm 2.0 bimanual FK/IK + handover/lift expert; CPU tests 20/20, unrun |
-| [15_cosmos3_droid_franka](nvidia_isaac_ros/15_cosmos3_droid_franka/HISTORY.md) | new 2026-12-06 | Cosmos3-Nano-Policy-DROID on a Franka Panda (DROID); bridge + fake sim + CPU tests 12/12; real model, GPU, Isaac unrun |
+| [15_cosmos3_droid_franka](nvidia_isaac_ros/15_cosmos3_droid_franka/HISTORY.md) | new 2026-12-06 | Cosmos3-Nano-Policy-DROID on a Franka Panda (DROID); bridge + fake sim + Qwen2.5-VL planner/checker (fake-tested) + CPU tests 23/23; real model, GPU, Isaac unrun |
 | [01_jetbot_lidar_nav](nvidia_isaac_ros/01_jetbot_lidar_nav/HISTORY.md) | not re-run here | trained policy and demo exist |
 
 ## Decisions that apply to every project

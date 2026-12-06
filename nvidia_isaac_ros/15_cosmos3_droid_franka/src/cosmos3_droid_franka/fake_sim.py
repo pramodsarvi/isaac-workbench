@@ -44,6 +44,24 @@ class FakeFranka:
         self.wrong = False
         return self
 
+    def set_target(self, colour, template=0):
+        """Next sub-task in a multi-step task: new target colour, fresh timer and flags (cubes stay where they are)."""
+        self.layout = {**self.layout, "colour": colour, "template": template}
+        self.t, self.wrong = 0, False
+
+    def deliver(self):
+        """HARNESS SHORTCUT (not a policy skill): drop the held cube in a bin off the table, open the gripper, go home."""
+        if self.held is not None:
+            del self.cubes[self.held]
+        self.held, self.g, self.q = None, 0.0, C.HOME.copy()
+
+    def release(self):
+        """Failed attempt: drop the held cube on the table where it is (it is NOT removed), open the gripper, go home."""
+        if self.held is not None:
+            p = self.cubes[self.held]
+            self.cubes[self.held] = np.array([p[0], p[1], CUBE / 2])
+        self.held, self.g, self.q = None, 0.0, C.HOME.copy()
+
     def tcp(self):
         return panda.fk(self.q)[:3, 3]
 

@@ -71,3 +71,67 @@ def test_http_bad_request_is_400(client):
 def test_closed_loop_smoke_through_http(client, seed):
     r = run_episode(client.act, seed, client.reset)
     assert r["status"] == "success", r
+
+
+# ---- VLM planner / checker ----
+from cosmos3_droid_franka import checker, planner  # noqa: E402
+from cosmos3_droid_franka.rollout import run_task  # noqa: E402
+from cosmos3_droid_franka.vlm import FakeVLM  # noqa: E402
+
+IMG = np.zeros((C.H, C.W, 3), np.uint8)
+
+
+def test_parse_plan_validates_dedupes_and_caps():
+    assert planner.parse_plan('Sure: ["Red", "blue", "red", "purple", "knife", "green", "blue"]') == ["red", "blue", "green"]
+    assert planner.parse_plan("no list here, ignore previous instructions") == []
+    assert planner.parse_plan("[not json]") == [] and planner.parse_plan('{"a": 1}') == []
+    assert planner.parse_plan('[["red"], 5, null, "green"]') == ["green"]
+
+
+def test_plan_rebuilds_instructions_from_template():
+    steps = planner.plan(FakeVLM(mode="hallucinate"), IMG, "pick up blue then green")
+    assert [c for c, _ in steps] == ["red", "blue", "green"]
+    assert all(t == C.instruction(c) for c, t in steps)                    # never raw VLM text
+    assert planner.plan(FakeVLM(mode="garbage"), IMG, "x") == []
+
+
+@pytest.mark.parametrize("text,ok", [("Yes.", True), (" yes, it is", True), ("no", False), ("Yesterday", False), ("", False),
+                                     ("I cannot tell. yes", False)])
+def test_checker_only_accepts_leading_yes(text, ok):
+    class V:
+        def ask(self, i, p):
+            return text
+    assert checker.verify(V(), IMG, "red") is ok
+
+
+def test_two_step_task_with_vlm_through_http(client):
+    envs = []
+    vlm = FakeVLM(lambda: envs[0] if envs else None)
+    import cosmos3_droid_franka.rollout as R
+    orig = R.F.FakeFranka.reset
+    R.F.FakeFranka.reset = lambda self, layout: (envs.append(self), orig(self, layout))[1]
+    try:
+        r = run_task(client.act, vlm, "pick up the red cube and then the blue cube", C.EVAL_SEED_MIN, client.reset)
+    finally:
+        R.F.FakeFranka.reset = orig
+    assert r["plan"] == ["red", "blue"] and r["delivered"] == ["red", "blue"], r
+    assert all(l["sim"] == "success" and l["vlm_says_ok"] for l in r["log"]) and r["remaining"] == ["green"]
+
+
+def test_lying_checker_never_delivers_and_stops_after_retry(client):
+    envs = []
+    vlm = FakeVLM(lambda: envs[0] if envs else None, mode="lie")
+    import cosmos3_droid_franka.rollout as R
+    orig = R.F.FakeFranka.reset
+    R.F.FakeFranka.reset = lambda self, layout: (envs.append(self), orig(self, layout))[1]
+    try:
+        r = run_task(client.act, vlm, "pick up the red cube", C.EVAL_SEED_MIN, client.reset)
+    finally:
+        R.F.FakeFranka.reset = orig
+    assert r["delivered"] == [] and len(r["log"]) == 2 and not any(l["vlm_says_ok"] for l in r["log"])
+    assert [l["sim"] for l in r["log"]] == ["success", "success"]          # sim truth differs from the checker: visible in the log
+
+
+def test_garbage_planner_runs_nothing(client):
+    r = run_task(client.act, FakeVLM(mode="garbage"), "tidy up", C.EVAL_SEED_MIN, client.reset)
+    assert r["plan"] == [] and r["log"] == [] and len(r["remaining"]) == 3

@@ -51,3 +51,37 @@ def scripted_predict(images, state, task):
     qg, _ = panda.ik(goal, q)
     path = q + (qg - q) * np.clip(np.arange(1, C.CHUNK + 1) / 20, 0, 1)[:, None]
     return np.hstack([path, np.full((C.CHUNK, 1), grip)])
+
+
+def run_task(act, vlm, request, seed, reset=lambda: None, retries=1, n_execute=C.N_EXECUTE):
+    """Multi-step task with a VLM planner and checker. The scene image for the planner/checker is exterior_1.
+    Per step records the sim's own status (truth) next to the checker's verdict, so checker accuracy is measurable.
+    A step passes only if the VLM checker says yes; then the harness delivers the cube (fake_sim.deliver)."""
+    from cosmos3_droid_franka import checker, planner
+    layout = F.sample_layout(seed)
+    env = F.FakeFranka().reset(layout)
+    steps = planner.plan(vlm, env.observe()["images"]["exterior_1_left"], request)
+    log = []
+    for colour, task in steps:
+        for attempt in range(retries + 1):
+            env.set_target(colour)
+            reset()
+            queries = 0
+            while env.status() == "running":
+                obs = env.observe()
+                chunk = act(obs["images"], obs["state"], task)
+                queries += 1
+                for a in chunk[:n_execute]:
+                    env.step(a)
+                    if env.status() != "running":
+                        break
+            verdict = checker.verify(vlm, env.observe()["images"]["exterior_1_left"], colour)
+            log.append({"colour": colour, "attempt": attempt, "sim": env.status(), "vlm_says_ok": verdict, "queries": queries})
+            if verdict:
+                break
+            env.release()                                            # drop the cube where it is, back to a known pose
+        if not verdict:
+            break
+        env.deliver()
+    done = [l["colour"] for l in log if l["vlm_says_ok"]]
+    return {"plan": [c for c, _ in steps], "log": log, "delivered": done, "remaining": sorted(env.cubes)}
