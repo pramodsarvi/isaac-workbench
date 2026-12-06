@@ -75,6 +75,13 @@ Workbench-wide decisions: [../../HISTORY.md](../../HISTORY.md).
   demo, or raise the arm mount later.
 - **2026-12-04 run.sh sourced `../env.sh` (wrong: env.sh is two levels up); fixed to `../../env.sh`** and given
   `--app` / `--e2e` modes.
+- **2026-12-06 Added `scripts/chat_sim.py` (interactive text instructions with the Isaac GUI open), copied from the
+  07 pattern** (stdin thread + `logs/chat.fifo`, loop keeps stepping the sim while idle). Reuses the existing sim backend,
+  rule-based parser, Executor and FetchApp(threaded=False); `--policy vla` just sets the executor policy (07 server for
+  the arm pick). There is no free-text understanding: a small command grammar (parser.py) decides the task. Logic is in
+  `app/chat.py` (CPU-tested, `tests/test_chat.py`); `FetchApp.cancel()` added so 'stop' aborts without latching the
+  e-stop and works from the reader thread while the main thread is inside run_task. 'reset' puts the robot home but
+  does not respawn objects (no sim object reset exists). CPU tests 120 passed, 1 skipped. The Isaac script is unrun.
 
 ## Timeline
 - **2026-12-03** Project scaffolded. Stage 1 written: fetch/import tools, omni kinematics + go-to-pose controller,

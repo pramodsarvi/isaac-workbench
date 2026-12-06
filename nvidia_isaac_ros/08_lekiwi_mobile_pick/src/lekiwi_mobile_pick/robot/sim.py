@@ -41,6 +41,11 @@ def write_qr_pngs(labels, out_dir=QR_DIR):
     return out
 
 
+# 07's LeIsaac gains (17.8 / 0.6) let the LeKiwi-URDF arm sag 0.3 rad at the shoulder (past the joint limit, so the safety
+# layer rejected the first stow). Stiffer drive; no gravity feed-forward needed. (First Isaac run, 2026-12-06.)
+ARM_STIFFNESS, ARM_DAMPING = float(os.environ.get("LEKIWI_ARM_KP", 200.0)), float(os.environ.get("LEKIWI_ARM_KD", 4.0))
+
+
 class SimLeKiwi(LeKiwiBackend):
     name = "sim"
     watchdog_poll = False
@@ -82,7 +87,7 @@ class SimLeKiwi(LeKiwiBackend):
         self.wheel_idx = self.robot.get_dof_indices(list(B.WHEEL_JOINTS))
         self.arm_idx = self.robot.get_dof_indices(list(B.ARM_JOINTS))
         self.robot.set_dof_gains(stiffnesses=np.zeros((1, 3)), dampings=np.full((1, 3), 1.0e4), dof_indices=self.wheel_idx)
-        self.robot.set_dof_gains(stiffnesses=np.full((1, 6), 17.8), dampings=np.full((1, 6), 0.6), dof_indices=self.arm_idx)
+        self.robot.set_dof_gains(stiffnesses=np.full((1, 6), ARM_STIFFNESS), dampings=np.full((1, 6), ARM_DAMPING), dof_indices=self.arm_idx)
         self.objects = {n: RigidPrim(p) for n, p in self.obj_paths.items()}
         self.kin = B.OmniKinematics()
         self.twist = np.zeros(3)

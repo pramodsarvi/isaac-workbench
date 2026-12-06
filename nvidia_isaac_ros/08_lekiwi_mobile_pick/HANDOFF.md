@@ -10,6 +10,7 @@ State on 2026-12-04. Read `HISTORY.md` (decisions, timeline) and `README.md` too
 | Phase C app: backends, safety, nav, parser, inventory, executor, web UI | written, CPU-tested, **mock only** | `python -m pytest tests`: 100 passed; mock web app run (fetch + inventory, curl) |
 | Sim backend + `scripts/sim_e2e.py` | written, **not run** | `gpu/run_all.sh` steps 3-4 |
 | Real backend (LeRobot main @ 56d1c5b LeKiwiClient) | written against the source, **no hardware** | `tests/test_app_e2e.py::test_lerobot_backend_units_and_keys` (fake client) |
+| `scripts/chat_sim.py` (typed instructions in the sim GUI, `app/chat.py`) | written, logic CPU-tested (`tests/test_chat.py`), **script not run** | `./run.sh --chat`; `echo "check shelf A" > logs/chat.fifo` |
 | 3-5 (demos, SmolVLA 9-D, eval) | not started | plan in `gpu/RUNBOOK.md` |
 
 ## Run it
@@ -28,6 +29,7 @@ python scripts/run_app.py --backend real --host 0.0.0.0  # with the LeKiwi (belo
 3. Measure the real robot front extent -> `scene.ROBOT_FRONT`, footprint -> `room.yaml robot_radius`; read the SO-101
    base_link height in the imported USD -> `app.yaml robot.arm_mount.z` (estimate 0.10 m).
 4. Step 4 (`scripts/sim_e2e.py`): see RUNBOOK "What to look at" / "If step 4 fails" (camera aim, QR textures, pick).
+4b. `./run.sh --chat` (GUI): try 'go to shelf B', 'stop' mid-drive, 'estop' then 'reset', 'help'. Check stop interrupts a running task (reader thread calls FetchApp.cancel) and that Executor/nav honour should_stop.
 5. Push: `../../tools/push_stage.sh . "08_lekiwi_mobile_pick: stage 1 + app run in Isaac Sim"`.
 
 ## First day with hardware (checklist)

@@ -25,6 +25,8 @@ source ../../env.sh
 ./run.sh --headless --drive-to-table --target lemon         # stage 1 demo
 ./run.sh --e2e --headless                                   # app end to end in sim (drive, QR inventory, fetch)
 ./run.sh --app                                              # app + web UI on the sim (GUI)
+./run.sh --chat [--policy vla]                 # type instructions in the terminal / logs/chat.fifo while the GUI is open
+                                                            #   commands: instruction | reset | stop | estop | status | help | quit (unrun)
 
 # Real LeKiwi (Raspberry Pi runs the LeRobot host; this laptop runs the app) -> HANDOFF "First day with hardware"
 python scripts/run_app.py --backend real --host 0.0.0.0

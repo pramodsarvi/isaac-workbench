@@ -108,6 +108,13 @@ class FetchApp:
         self.log.event("estop", reason=reason)
         self._say(f"E-STOP ({reason})")
 
+    def cancel(self):
+        """Abort the running task and drop the queue WITHOUT latching the e-stop (chat 'stop'). Thread-safe."""
+        self._cancel.set()
+        self.clear_queue("stopped")
+        self.log.event("cancel")
+        self._say("stopped")
+
     def reset_estop(self):
         self.robot.reset_estop()
         self.log.event("estop_reset")
