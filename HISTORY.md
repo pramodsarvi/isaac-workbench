@@ -16,6 +16,7 @@ gotchas live in each project's `HANDOFF.md`.
 | [09_go2_locomotion](nvidia_isaac_ros/09_go2_locomotion/HISTORY.md) | new 2026-12-03 | Unitree Go2 PPO walking on common/locorl; stage 1 written, CPU tests 19/19, unrun |
 | [10_crazyflie_swarm](nvidia_isaac_ros/10_crazyflie_swarm/HISTORY.md) | new 2026-12-03 | Crazyflie cascaded PID + formation swarm; CPU tests 32/32, unrun in Isaac |
 | [11_openarm_bimanual](nvidia_isaac_ros/11_openarm_bimanual/HISTORY.md) | new 2026-12-03 | OpenArm 2.0 bimanual FK/IK + handover/lift expert; CPU tests 20/20, unrun |
+| [15_cosmos3_droid_franka](nvidia_isaac_ros/15_cosmos3_droid_franka/HISTORY.md) | new 2026-12-06 | Cosmos3-Nano-Policy-DROID on a Franka Panda (DROID); bridge + fake sim + CPU tests 12/12; real model, GPU, Isaac unrun |
 | [01_jetbot_lidar_nav](nvidia_isaac_ros/01_jetbot_lidar_nav/HISTORY.md) | not re-run here | trained policy and demo exist |
 
 ## Decisions that apply to every project
@@ -45,3 +46,4 @@ gotchas live in each project's `HANDOFF.md`.
 - **2026-12-03** `02_roarm_m2s_pick`: objects task added (15 named objects incl. YCB household scans, parallel demo collection, seen/unseen-phrasing/unseen-object eval splits). Code + CPU tests only.
 - **2026-12-04** VLA pipelines (SmolVLA/LeRobot: contract, scripted-expert demo collection, LeRobot export, train, policy server, eval with Wilson CIs + expert baseline) added to 01, 03, 04, 05, 06, 09, 10, 11; legged 03/04/05 share `common/vla_cmd` (VLA outputs velocity commands to the existing RL policy); 09/10 always run VLA output through a safety governor. CPU tests only (Isaac, GPU, training, hardware unrun). 03/05 collection is blocked until their RL policies are trained.
 - **2026-12-05** New `13_alpamayo_nav`: NVIDIA Alpamayo 2 Edge zero-shot language->waypoint navigation VLA as a standalone project (first wired into 06_nova_carter, reverted on request). Non-commercial weights. CPU tests 6/6 incl. integration smoke with a fake model; real model, GPU, Isaac Sim unrun.
+- **2026-12-06** New `15_cosmos3_droid_franka`: NVIDIA Cosmos3-Nano-Policy-DROID (16B, OpenMDW-1.1) driving a Franka Panda, standalone. 8D joint-position chunks (32 @ 15 FPS), safety clamp on every chunk, HTTP bridge to the model's OpenPI-WebSocket server. Real backend deliberately unwritten until RoboLab `client.py` is read. CPU tests 12/12; model, GPU, Isaac Sim unrun.

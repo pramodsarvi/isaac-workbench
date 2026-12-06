@@ -36,3 +36,4 @@ Real-world application roadmap: [docs/REAL_WORLD_PLAN.md](docs/REAL_WORLD_PLAN.m
 | 12 | [desk_sorter_roarm](nvidia_isaac_ros/12_desk_sorter_roarm/) | Phase A real-world app: Waveshare RoArm-M2-S desk/lab sorter - 'put the X in bin N' by text or voice, real-robot driver (serial/Wi-Fi JSON), task queue + web UI, real-trial eval; sim + training from 02 (runs later on the GPU box) |
 | 13 | [alpamayo_nav](nvidia_isaac_ros/13_alpamayo_nav/) | NVIDIA Alpamayo 2 Edge zero-shot language->waypoint navigation VLA (standalone; non-commercial weights) |
 | 14 | [navbot_jumper](nvidia_isaac_ros/14_navbot_jumper/) | Scaled-up NavBot-style wheel-legged biped (2x four-bar legs, QDD-class hip actuators) that balances, roams, avoids obstacles and jumps over or onto 4-5 cm obstacles (Isaac Sim 6.1) |
+| 15 | [cosmos3_droid_franka](nvidia_isaac_ros/15_cosmos3_droid_franka/) | NVIDIA Cosmos3-Nano-Policy-DROID zero-shot VLA driving a Franka Panda (DROID setup) |
