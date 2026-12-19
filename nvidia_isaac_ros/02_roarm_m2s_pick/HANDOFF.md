@@ -1,3 +1,8 @@
+## UPDATE 2026-12-19: resume point
+Expert baseline 98% (49/50) done; 303 demos in data/raw/obj_w* (git-ignored). Conversion was interrupted: delete data/lerobot/roarm_pick and rerun
+`LD_LIBRARY_PATH=$CONDA_PREFIX/lib ../../.venv-models/bin/python tools/to_lerobot.py --raw data/raw --glob 'obj_*' --out data/lerobot/roarm_pick` (~25 min), then `DATASET=roarm_objects` training.
+No weights exist. More collectors do not speed collection up (render-bound). GPU is 32 GB.
+
 ## UPDATE 2026-12-03 (later): objects task, i.e. pick household objects by name
 Code, assets and 7 CPU tests (`python -m pytest tests`) are done; **nothing has run in Isaac Sim yet.** Commands are in
 README "Pick objects by name". First run on the GPU box:

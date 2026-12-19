@@ -4,7 +4,7 @@ Decisions (with reasons), timeline and current process for this project. Add a d
 stage or change of direction, and keep "Current process" up to date. Gotchas and resume commands: `HANDOFF.md`.
 Workbench-wide decisions: [../HISTORY.md](../HISTORY.md).
 
-## Current process (as of 2026-12-03)
+## Current process (as of 2026-12-19: expert baseline done; resume at conversion, see Timeline)
 
 **New: the objects task** (pick things by name). Code, assets and CPU tests are done, but nothing has run in Isaac Sim
 yet. Order on the GPU box:
@@ -67,6 +67,13 @@ Next steps, in order:
 - **2026-12-01 (earlier machine): stages 1-3b done** (URDF import `a0cdbba`, scripted pick-and-place 12/15 cubes `aaabcf1`, Qwen2.5-VL demo 3/3 `d1a9d31`, 350 demos). **Decision:** SmolVLA chosen over the VLM-only path as the main direction; 350 demos collected, a training run was stopped at step ~200 with no checkpoint saved (see `roarm_m2s_pick/HANDOFF.md`).
 
 ## Timeline
+
+- **2026-12-19** Objects task run in Isaac Sim headless on the new machine (RTX PRO 4500 Blackwell, 32 GB; not the A100 80 GB of earlier notes).
+  Expert upper bound on the seen split: 49/50 = 98% (95% CI 90-100%), wrong-object 0%, only miss a foam brick (3/4); `logs/eval_expert_seen.json`.
+  Collected 303 expert demos (`data/raw/obj_w0..2`, git-ignored, ~97-98% success). Three collectors gave no speedup over one: collection is
+  render-bound and the processes time-slice the GPU (GPU 21%, 6 GB, ~4 CPU cores per worker), so extra workers do not help.
+  `.venv-models` built (lerobot 0.7.0, transformers 5.22.2). LeRobot conversion was started and **stopped by the user part-way**; `data/lerobot/roarm_pick`
+  is incomplete and must be redone. **No SmolVLA training has run and no weights exist on this machine.** Unseen-phrasing and unseen-object splits not run.
 
 ### 2026-12-03: target hardware is the RoArm-M2-Pro; same model, variant switch added
 The user plans to buy the **RoArm-M2-Pro**. Waveshare has no Pro-specific URDF; its one firmware for M2-S and M2-Pro uses

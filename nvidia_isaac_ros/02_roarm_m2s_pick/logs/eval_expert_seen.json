@@ -1,0 +1,813 @@
+{
+ "name": "expert",
+ "split": "seen",
+ "episodes": 50,
+ "success_rate": 0.98,
+ "ci95": [
+  0.8950431352816304,
+  0.9964608319110235
+ ],
+ "wrong_object_rate": 0.0,
+ "per_object": {
+  "banana": "2/2",
+  "blue cube": "4/4",
+  "foam brick": "3/4",
+  "golf ball": "4/4",
+  "green can": "6/6",
+  "green cube": "8/8",
+  "lemon": "3/3",
+  "marker": "5/5",
+  "purple can": "2/2",
+  "red cube": "2/2",
+  "strawberry": "2/2",
+  "yellow cube": "8/8"
+ },
+ "time": "2026-12-19 14:59",
+ "episodes_detail": [
+  {
+   "seed": 1000,
+   "target": "lemon",
+   "task": "put the lemon in the tray",
+   "objects": [
+    "lemon",
+    "yellow cube",
+    "plum"
+   ],
+   "success": true,
+   "in_tray": [
+    "lemon"
+   ],
+   "steps": 76
+  },
+  {
+   "seed": 1001,
+   "target": "green can",
+   "task": "move the green can to the tray",
+   "objects": [
+    "green can",
+    "purple can",
+    "lemon",
+    "green cube"
+   ],
+   "success": true,
+   "in_tray": [
+    "green can"
+   ],
+   "steps": 73
+  },
+  {
+   "seed": 1002,
+   "target": "green cube",
+   "task": "move the green cube to the tray",
+   "objects": [
+    "green cube",
+    "green can",
+    "dice",
+    "red cube"
+   ],
+   "success": true,
+   "in_tray": [
+    "green cube"
+   ],
+   "steps": 73
+  },
+  {
+   "seed": 1003,
+   "target": "marker",
+   "task": "grab the marker and drop it in the tray",
+   "objects": [
+    "marker",
+    "plum",
+    "red cube"
+   ],
+   "success": true,
+   "in_tray": [
+    "marker"
+   ],
+   "steps": 88
+  },
+  {
+   "seed": 1004,
+   "target": "yellow cube",
+   "task": "take the yellow cube and put it in the tray",
+   "objects": [
+    "yellow cube",
+    "lemon",
+    "strawberry"
+   ],
+   "success": true,
+   "in_tray": [
+    "yellow cube"
+   ],
+   "steps": 72
+  },
+  {
+   "seed": 1005,
+   "target": "foam brick",
+   "task": "take the foam brick and put it in the tray",
+   "objects": [
+    "foam brick",
+    "marker",
+    "dice"
+   ],
+   "success": false,
+   "in_tray": [],
+   "steps": 114
+  },
+  {
+   "seed": 1006,
+   "target": "red cube",
+   "task": "can you put the red cube in the tray",
+   "objects": [
+    "red cube",
+    "blue cube",
+    "golf ball",
+    "plum"
+   ],
+   "success": true,
+   "in_tray": [
+    "red cube"
+   ],
+   "steps": 74
+  },
+  {
+   "seed": 1007,
+   "target": "banana",
+   "task": "put the banana in the tray",
+   "objects": [
+    "banana",
+    "blue cube",
+    "green cube"
+   ],
+   "success": true,
+   "in_tray": [
+    "banana"
+   ],
+   "steps": 74
+  },
+  {
+   "seed": 1008,
+   "target": "golf ball",
+   "task": "can you put the golf ball in the tray",
+   "objects": [
+    "golf ball",
+    "plum",
+    "red cube"
+   ],
+   "success": true,
+   "in_tray": [
+    "golf ball"
+   ],
+   "steps": 73
+  },
+  {
+   "seed": 1009,
+   "target": "yellow cube",
+   "task": "put the yellow cube in the tray",
+   "objects": [
+    "yellow cube",
+    "lemon",
+    "banana"
+   ],
+   "success": true,
+   "in_tray": [
+    "yellow cube"
+   ],
+   "steps": 70
+  },
+  {
+   "seed": 1010,
+   "target": "yellow cube",
+   "task": "place the yellow cube into the tray",
+   "objects": [
+    "yellow cube",
+    "banana",
+    "green can"
+   ],
+   "success": true,
+   "in_tray": [
+    "yellow cube"
+   ],
+   "steps": 80
+  },
+  {
+   "seed": 1011,
+   "target": "marker",
+   "task": "put the marker in the tray",
+   "objects": [
+    "marker",
+    "red cube",
+    "strawberry"
+   ],
+   "success": true,
+   "in_tray": [
+    "marker"
+   ],
+   "steps": 84
+  },
+  {
+   "seed": 1012,
+   "target": "yellow cube",
+   "task": "pick the yellow cube up and place it in the tray",
+   "objects": [
+    "yellow cube",
+    "plum",
+    "lemon"
+   ],
+   "success": true,
+   "in_tray": [
+    "yellow cube"
+   ],
+   "steps": 73
+  },
+  {
+   "seed": 1013,
+   "target": "strawberry",
+   "task": "place the strawberry into the tray",
+   "objects": [
+    "strawberry",
+    "purple can",
+    "red cube",
+    "foam brick",
+    "orange ball"
+   ],
+   "success": true,
+   "in_tray": [
+    "strawberry"
+   ],
+   "steps": 77
+  },
+  {
+   "seed": 1014,
+   "target": "green cube",
+   "task": "pick the green cube up and place it in the tray",
+   "objects": [
+    "green cube",
+    "green can",
+    "yellow cube",
+    "plum"
+   ],
+   "success": true,
+   "in_tray": [
+    "green cube"
+   ],
+   "steps": 81
+  },
+  {
+   "seed": 1015,
+   "target": "green cube",
+   "task": "can you put the green cube in the tray",
+   "objects": [
+    "green cube",
+    "red cube",
+    "marker",
+    "dice"
+   ],
+   "success": true,
+   "in_tray": [
+    "green cube"
+   ],
+   "steps": 76
+  },
+  {
+   "seed": 1016,
+   "target": "blue cube",
+   "task": "can you put the blue cube in the tray",
+   "objects": [
+    "blue cube",
+    "foam brick",
+    "marker"
+   ],
+   "success": true,
+   "in_tray": [
+    "blue cube"
+   ],
+   "steps": 77
+  },
+  {
+   "seed": 1017,
+   "target": "purple can",
+   "task": "grab the purple can and drop it in the tray",
+   "objects": [
+    "purple can",
+    "strawberry",
+    "green can",
+    "red cube",
+    "yellow cube"
+   ],
+   "success": true,
+   "in_tray": [
+    "purple can"
+   ],
+   "steps": 79
+  },
+  {
+   "seed": 1018,
+   "target": "green can",
+   "task": "pick up the green can and put it in the tray",
+   "objects": [
+    "green can",
+    "purple can",
+    "blue cube",
+    "green cube"
+   ],
+   "success": true,
+   "in_tray": [
+    "green can"
+   ],
+   "steps": 79
+  },
+  {
+   "seed": 1019,
+   "target": "golf ball",
+   "task": "pick up the golf ball and put it in the tray",
+   "objects": [
+    "golf ball",
+    "plum",
+    "red cube"
+   ],
+   "success": true,
+   "in_tray": [
+    "golf ball"
+   ],
+   "steps": 74
+  },
+  {
+   "seed": 1020,
+   "target": "green can",
+   "task": "can you put the green can in the tray",
+   "objects": [
+    "green can",
+    "green cube",
+    "banana",
+    "yellow cube"
+   ],
+   "success": true,
+   "in_tray": [
+    "green can"
+   ],
+   "steps": 73
+  },
+  {
+   "seed": 1021,
+   "target": "lemon",
+   "task": "move the lemon to the tray",
+   "objects": [
+    "lemon",
+    "golf ball",
+    "plum",
+    "green can"
+   ],
+   "success": true,
+   "in_tray": [
+    "lemon"
+   ],
+   "steps": 77
+  },
+  {
+   "seed": 1022,
+   "target": "green can",
+   "task": "take the green can and put it in the tray",
+   "objects": [
+    "green can",
+    "red cube",
+    "dice"
+   ],
+   "success": true,
+   "in_tray": [
+    "green can"
+   ],
+   "steps": 78
+  },
+  {
+   "seed": 1023,
+   "target": "marker",
+   "task": "take the marker and put it in the tray",
+   "objects": [
+    "marker",
+    "orange ball",
+    "green cube",
+    "blue cube"
+   ],
+   "success": true,
+   "in_tray": [
+    "marker"
+   ],
+   "steps": 86
+  },
+  {
+   "seed": 1024,
+   "target": "green cube",
+   "task": "place the green cube into the tray",
+   "objects": [
+    "green cube",
+    "foam brick",
+    "marker"
+   ],
+   "success": true,
+   "in_tray": [
+    "green cube"
+   ],
+   "steps": 78
+  },
+  {
+   "seed": 1025,
+   "target": "yellow cube",
+   "task": "put the yellow cube in the tray",
+   "objects": [
+    "yellow cube",
+    "foam brick",
+    "plum",
+    "strawberry",
+    "red cube"
+   ],
+   "success": true,
+   "in_tray": [
+    "yellow cube"
+   ],
+   "steps": 71
+  },
+  {
+   "seed": 1026,
+   "target": "blue cube",
+   "task": "place the blue cube into the tray",
+   "objects": [
+    "blue cube",
+    "red cube",
+    "lemon"
+   ],
+   "success": true,
+   "in_tray": [
+    "blue cube"
+   ],
+   "steps": 71
+  },
+  {
+   "seed": 1027,
+   "target": "blue cube",
+   "task": "pick up the blue cube and put it in the tray",
+   "objects": [
+    "blue cube",
+    "red cube",
+    "dice"
+   ],
+   "success": true,
+   "in_tray": [
+    "blue cube"
+   ],
+   "steps": 72
+  },
+  {
+   "seed": 1028,
+   "target": "green cube",
+   "task": "move the green cube to the tray",
+   "objects": [
+    "green cube",
+    "green can",
+    "lemon",
+    "marker",
+    "dice"
+   ],
+   "success": true,
+   "in_tray": [
+    "green cube"
+   ],
+   "steps": 76
+  },
+  {
+   "seed": 1029,
+   "target": "green cube",
+   "task": "grab the green cube and drop it in the tray",
+   "objects": [
+    "green cube",
+    "orange ball",
+    "yellow cube",
+    "banana"
+   ],
+   "success": true,
+   "in_tray": [
+    "green cube"
+   ],
+   "steps": 73
+  },
+  {
+   "seed": 1030,
+   "target": "golf ball",
+   "task": "grab the golf ball and drop it in the tray",
+   "objects": [
+    "golf ball",
+    "orange ball",
+    "yellow cube"
+   ],
+   "success": true,
+   "in_tray": [
+    "golf ball"
+   ],
+   "steps": 75
+  },
+  {
+   "seed": 1031,
+   "target": "green can",
+   "task": "take the green can and put it in the tray",
+   "objects": [
+    "green can",
+    "dice",
+    "blue cube",
+    "plum",
+    "green cube"
+   ],
+   "success": true,
+   "in_tray": [
+    "green can"
+   ],
+   "steps": 76
+  },
+  {
+   "seed": 1032,
+   "target": "foam brick",
+   "task": "pick the foam brick up and place it in the tray",
+   "objects": [
+    "foam brick",
+    "strawberry",
+    "yellow cube",
+    "green cube",
+    "orange ball"
+   ],
+   "success": true,
+   "in_tray": [
+    "foam brick"
+   ],
+   "steps": 79
+  },
+  {
+   "seed": 1033,
+   "target": "green cube",
+   "task": "can you put the green cube in the tray",
+   "objects": [
+    "green cube",
+    "red cube",
+    "strawberry",
+    "orange ball",
+    "golf ball"
+   ],
+   "success": true,
+   "in_tray": [
+    "green cube"
+   ],
+   "steps": 81
+  },
+  {
+   "seed": 1034,
+   "target": "green cube",
+   "task": "take the green cube and put it in the tray",
+   "objects": [
+    "green cube",
+    "green can",
+    "orange ball",
+    "yellow cube"
+   ],
+   "success": true,
+   "in_tray": [
+    "green cube"
+   ],
+   "steps": 73
+  },
+  {
+   "seed": 1035,
+   "target": "lemon",
+   "task": "move the lemon to the tray",
+   "objects": [
+    "lemon",
+    "strawberry",
+    "orange ball"
+   ],
+   "success": true,
+   "in_tray": [
+    "lemon"
+   ],
+   "steps": 80
+  },
+  {
+   "seed": 1036,
+   "target": "golf ball",
+   "task": "pick up the golf ball and put it in the tray",
+   "objects": [
+    "golf ball",
+    "dice",
+    "marker"
+   ],
+   "success": true,
+   "in_tray": [
+    "golf ball"
+   ],
+   "steps": 74
+  },
+  {
+   "seed": 1037,
+   "target": "foam brick",
+   "task": "pick up the foam brick and put it in the tray",
+   "objects": [
+    "foam brick",
+    "green cube",
+    "red cube"
+   ],
+   "success": true,
+   "in_tray": [
+    "foam brick"
+   ],
+   "steps": 80
+  },
+  {
+   "seed": 1038,
+   "target": "foam brick",
+   "task": "can you put the foam brick in the tray",
+   "objects": [
+    "foam brick",
+    "dice",
+    "golf ball"
+   ],
+   "success": true,
+   "in_tray": [
+    "foam brick"
+   ],
+   "steps": 77
+  },
+  {
+   "seed": 1039,
+   "target": "red cube",
+   "task": "grab the red cube and drop it in the tray",
+   "objects": [
+    "red cube",
+    "purple can",
+    "foam brick",
+    "blue cube",
+    "lemon"
+   ],
+   "success": true,
+   "in_tray": [
+    "red cube"
+   ],
+   "steps": 79
+  },
+  {
+   "seed": 1040,
+   "target": "marker",
+   "task": "put the marker in the tray",
+   "objects": [
+    "marker",
+    "purple can",
+    "blue cube",
+    "golf ball",
+    "strawberry"
+   ],
+   "success": true,
+   "in_tray": [
+    "marker"
+   ],
+   "steps": 87
+  },
+  {
+   "seed": 1041,
+   "target": "green can",
+   "task": "move the green can to the tray",
+   "objects": [
+    "green can",
+    "green cube",
+    "purple can",
+    "golf ball",
+    "blue cube"
+   ],
+   "success": true,
+   "in_tray": [
+    "green can"
+   ],
+   "steps": 79
+  },
+  {
+   "seed": 1042,
+   "target": "yellow cube",
+   "task": "put the yellow cube in the tray",
+   "objects": [
+    "yellow cube",
+    "banana",
+    "dice",
+    "purple can"
+   ],
+   "success": true,
+   "in_tray": [
+    "yellow cube"
+   ],
+   "steps": 75
+  },
+  {
+   "seed": 1043,
+   "target": "blue cube",
+   "task": "take the blue cube and put it in the tray",
+   "objects": [
+    "blue cube",
+    "red cube",
+    "golf ball"
+   ],
+   "success": true,
+   "in_tray": [
+    "blue cube"
+   ],
+   "steps": 76
+  },
+  {
+   "seed": 1044,
+   "target": "marker",
+   "task": "pick up the marker and put it in the tray",
+   "objects": [
+    "marker",
+    "yellow cube",
+    "green can"
+   ],
+   "success": true,
+   "in_tray": [
+    "marker"
+   ],
+   "steps": 85
+  },
+  {
+   "seed": 1045,
+   "target": "yellow cube",
+   "task": "pick up the yellow cube and put it in the tray",
+   "objects": [
+    "yellow cube",
+    "dice",
+    "purple can",
+    "banana",
+    "red cube"
+   ],
+   "success": true,
+   "in_tray": [
+    "yellow cube"
+   ],
+   "steps": 76
+  },
+  {
+   "seed": 1046,
+   "target": "banana",
+   "task": "grab the banana and drop it in the tray",
+   "objects": [
+    "banana",
+    "blue cube",
+    "red cube"
+   ],
+   "success": true,
+   "in_tray": [
+    "banana"
+   ],
+   "steps": 77
+  },
+  {
+   "seed": 1047,
+   "target": "strawberry",
+   "task": "grab the strawberry and drop it in the tray",
+   "objects": [
+    "strawberry",
+    "lemon",
+    "golf ball",
+    "purple can"
+   ],
+   "success": true,
+   "in_tray": [
+    "strawberry"
+   ],
+   "steps": 76
+  },
+  {
+   "seed": 1048,
+   "target": "yellow cube",
+   "task": "can you put the yellow cube in the tray",
+   "objects": [
+    "yellow cube",
+    "green cube",
+    "orange ball",
+    "strawberry",
+    "lemon"
+   ],
+   "success": true,
+   "in_tray": [
+    "yellow cube"
+   ],
+   "steps": 77
+  },
+  {
+   "seed": 1049,
+   "target": "purple can",
+   "task": "move the purple can to the tray",
+   "objects": [
+    "purple can",
+    "plum",
+    "yellow cube"
+   ],
+   "success": true,
+   "in_tray": [
+    "purple can"
+   ],
+   "steps": 80
+  }
+ ]
+}
